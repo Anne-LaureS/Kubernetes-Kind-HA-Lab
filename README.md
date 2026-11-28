@@ -432,10 +432,19 @@ Elasticsearch sont exposés derrière l'ingress-nginx du lab, en HTTPS.
 - Le script génère un certificat TLS auto-signé (`ingress-certs/`, non commité — avertissement
   navigateur attendu) et un mot de passe aléatoire pour l'authentification basique (identifiant
   `labuser`), **affiché une seule fois** : seul son hash est stocké dans le cluster (Secret
-  `ingress-basic-auth`). `./scripts/deploy-ingress.sh --rotate` en génère un nouveau.
-- Les noms `*.localhost` sont résolus vers la machine locale par les navigateurs, sans modifier le
-  fichier `hosts`. Ils passent par le port `443` publié par `kind-config.yaml` ; `http://` (port
-  `8080`) redirige vers HTTPS.
+  `ingress-basic-auth`). Mot de passe perdu ou oublié ? Il n'est pas récupérable (seul le hash est
+  stocké) : `./scripts/deploy-ingress.sh --rotate` en génère un nouveau (affiché une seule fois).
+- Les noms `*.localhost` sont censés être résolus vers la machine locale nativement par les
+  navigateurs (RFC 6761), mais ce n'est pas fiable partout : sous Windows (y compris avec WSL +
+  Docker Desktop), il faut souvent les ajouter explicitement au fichier hosts
+  (`C:\Windows\System32\drivers\etc\hosts`, édition en administrateur) :
+  ```
+  127.0.0.1 grafana.localhost
+  127.0.0.1 wazuh.localhost
+  127.0.0.1 es.localhost
+  ```
+  Ils passent par le port `443` publié par `kind-config.yaml` ; `http://` (port `8080`) redirige
+  vers HTTPS.
 - L'authentification basique protège Elasticsearch (sans sécurité native dans ce lab). Elle convient à
   une API, pas à une interface web qui gère sa propre session : Wazuh est donc protégé par un SSO à
   cookie (Okta, voir ci-dessous) et Grafana garde son propre login.
@@ -444,24 +453,33 @@ Elasticsearch sont exposés derrière l'ingress-nginx du lab, en HTTPS.
 
 ### 🔐 SSO Okta devant le dashboard Wazuh
 
-Le dashboard Wazuh n'a que des identifiants de démonstration (section 12) : `oauth2-proxy` et
-l'ingress-nginx (`auth-url`) exigent d'abord une connexion Okta (identifiant, second facteur, mot de
-passe) avant de laisser passer la moindre requête. Le login Wazuh reste ensuite, derrière.
+Le dashboard Wazuh n'a que des identifiants de démonstration (section 12), donc deux couches Okta
+protègent l'accès : `oauth2-proxy` + l'ingress-nginx (`auth-url`) filtrent d'abord au niveau réseau,
+puis le Wazuh Dashboard lui-même (plugin `opensearch-security`) fait sa propre authentification OIDC
+auprès du même tenant Okta — SSO unique, sans second écran de login interne à remplir.
 
 ```
-navigateur → Ingress + oauth2-proxy (Okta, OIDC) → login Wazuh → dashboard
+navigateur → Ingress + oauth2-proxy (Okta, OIDC) → Wazuh Dashboard (OIDC natif, même tenant Okta) → dashboard
 ```
 
 **1. Application Okta** (Applications → *Create App Integration* → **OIDC** → **Web Application**) :
 
 - Grant type : *Authorization Code*
-- Sign-in redirect URI : `https://wazuh.localhost/oauth2/callback`
-- Cocher **Exiger PKCE** (oauth2-proxy envoie déjà un PKCE `S256`).
+- Sign-in redirect URIs : `https://wazuh.localhost/oauth2/callback` (oauth2-proxy) **et**
+  `https://wazuh.localhost/auth/openid/login` (callback OIDC natif du Wazuh Dashboard lui-même, pour
+  supprimer le second écran de login interne — voir ci-dessous)
+- **Ne pas** cocher "Exiger PKCE" : oauth2-proxy envoie déjà un PKCE `S256` de lui-même (donc pas
+  besoin de l'imposer), et le client OIDC intégré au Wazuh Dashboard (plugin `opensearch-security`)
+  ne sait pas en envoyer — avec la case cochée, Okta renvoie une erreur 400 `invalid_request`
+  ("L'application exige la vérification du code PKCE") sur son flux.
 - Laisser **Federation Broker Mode désactivé** (sinon tous les utilisateurs du tenant sont autorisés)
   et affecter uniquement les comptes autorisés à ouvrir Wazuh (onglet *Affectations*).
 
 <p align="center">
   <img src="screenshots/okta-app.png" width="60%" alt="Application Okta wazuh-lab-oauth2-proxy, active" />
+</p>
+<p align="center">
+  <img src="screenshots/okta-redirect-uris.png" width="60%" alt="Les deux Sign-in redirect URIs (oauth2-proxy et OIDC natif du Dashboard) configurées sur l'app Okta" />
 </p>
 
 **2. Déploiement** (après `deploy-ingress.sh`) :
@@ -488,6 +506,43 @@ l'organisation Okta, qui ne demande aucune politique d'accès supplémentaire.
 - Observé avec **Brave** en navigation privée : au premier retour d'Okta, le navigateur peut ne pas
   renvoyer le cookie de départ et oauth2-proxy répond `403 … Unable to find a valid CSRF token`.
   Cliquer sur *Connexion* suffit ; le parcours complet passe directement avec Edge.
+
+**3. OIDC natif du Wazuh Dashboard** (supprime le second login, réutilise la même app Okta) :
+
+Fichiers concernés : `wazuh/indexer_stack/wazuh-indexer/indexer_conf/config.yml` (domaine
+d'authentification `openid_auth_domain`, ajouté en plus de `basic_internal_auth_domain` gardé comme
+secours si l'OIDC est mal configuré ; `subject_key: sub` — l'identifiant opaque interne Okta, pas
+l'email, pour ne mettre aucune donnée personnelle dans ce repo public), `.../roles_mapping.yml`
+(mappe ce `sub` Okta de chaque personne autorisée au rôle `all_access` — récupérable dans la console
+Okta via *Directory → People → profil*, à la fin de l'URL) et `opensearch_dashboards.yml`
+(`opensearch_security.auth.type: "openid"` + issuer/client-id/redirect).
+
+- Le client secret Okta n'est jamais dans un fichier ou un ConfigMap : il est injecté dans le
+  **keystore interne** d'OpenSearch Dashboards au démarrage du pod (clé
+  `opensearch_security.openid.client_secret`), via la variable d'environnement `OIDC_CLIENT_SECRET`
+  sourcée du Secret Kubernetes `wazuh-dashboard-openid` (`command`/`args` du déploiement, voir
+  `dashboard-deploy.yaml`).
+- `config.yml` et `roles_mapping.yml` ne sont pas pris en compte par un simple redémarrage du pod
+  indexer : il faut les pousser dans l'index de sécurité avec `securityadmin.sh` (voir
+  `SECURITY_ADMIN_TESTS.md` du plugin) :
+  ```bash
+  kubectl exec -n wazuh wazuh-indexer-0 -- bash -c '
+    export JAVA_HOME=/usr/share/wazuh-indexer/jdk
+    export PATH="$JAVA_HOME/bin:$PATH"
+    bash /usr/share/wazuh-indexer/plugins/opensearch-security/tools/securityadmin.sh \
+      -cd /usr/share/wazuh-indexer/config/opensearch-security \
+      -icl -nhnv --accept-red-cluster \
+      -cacert /usr/share/wazuh-indexer/config/certs/root-ca.pem \
+      -cert /usr/share/wazuh-indexer/config/certs/admin.pem \
+      -key /usr/share/wazuh-indexer/config/certs/admin-key.pem \
+      -h localhost -p 9200
+  '
+  ```
+  `--accept-red-cluster` est nécessaire ici car l'indexer de ce lab tourne en 1 nœud sur 3 configurés
+  (shards de réplica non assignés, sans impact fonctionnel).
+- Même app Okta que oauth2-proxy, callback différent : voir le 2ᵉ redirect URI
+  (`/auth/openid/login`) et la case **PKCE à ne pas cocher** ci-dessus — point de blocage réel
+  rencontré (erreur 400 `invalid_request` tant que PKCE était exigé).
 
 ### 🔹 Dashboards inclus automatiquement
 
