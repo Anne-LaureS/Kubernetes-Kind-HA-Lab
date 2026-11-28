@@ -617,7 +617,7 @@ l'Elasticsearch de la section 9, ils ne partagent aucune donnée.
 
 Les manifests sont vendorisés depuis le dépôt officiel
 [wazuh/wazuh-kubernetes](https://github.com/wazuh/wazuh-kubernetes) (à l'origine tag `v4.14.7`,
-images bump manuellement vers `4.14.10`) dans `wazuh/`.
+images bump manuellement vers `4.14.11`) dans `wazuh/`.
 `wazuh-envs/kind-env/` est un overlay Kustomize ajouté pour ce lab : il remplace le provisioner de
 stockage par `rancher.io/local-path` (celui déjà présent sur KinD, à la place de
 `microk8s.io/hostpath` utilisé par l'overlay officiel `local-env`) et réduit l'empreinte à 1 réplique
