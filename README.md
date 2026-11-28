@@ -616,12 +616,26 @@ propre cluster d'indexation (**wazuh-indexer**, un fork d'OpenSearch) — indép
 l'Elasticsearch de la section 9, ils ne partagent aucune donnée.
 
 Les manifests sont vendorisés depuis le dépôt officiel
-[wazuh/wazuh-kubernetes](https://github.com/wazuh/wazuh-kubernetes) (tag `v4.14.7`) dans `wazuh/`.
+[wazuh/wazuh-kubernetes](https://github.com/wazuh/wazuh-kubernetes) (à l'origine tag `v4.14.7`,
+images bump manuellement vers `4.14.10`) dans `wazuh/`.
 `wazuh-envs/kind-env/` est un overlay Kustomize ajouté pour ce lab : il remplace le provisioner de
 stockage par `rancher.io/local-path` (celui déjà présent sur KinD, à la place de
 `microk8s.io/hostpath` utilisé par l'overlay officiel `local-env`) et réduit l'empreinte à 1 réplique
 par composant (indexer, manager worker) — suffisant pour une démo single-node et beaucoup plus léger
 que le déploiement HA par défaut (3 indexers + 2 workers).
+
+⚠️ **Toujours déployer via `kubectl apply -k wazuh-envs/kind-env`**, jamais `kubectl apply -f` sur un
+manifest de `wazuh/` pris isolément : les noms de ConfigMap/Secret référencés dans les manifests
+(`wazuh-conf`, `indexer-certs`...) sont réécrits avec un suffixe de hash par le `configMapGenerator`/
+`secretGenerator` de Kustomize. Un apply direct sans Kustomize référence les noms non-hashés, qui
+n'existent pas dans le cluster → `FailedMount` et pods bloqués en `ContainerCreating` (rencontré en
+tentant de bumper juste les tags d'image avec `-f`).
+
+⚠️ Les managers (master/worker) sont limités à **512 Mi de RAM par défaut dans les manifests
+vendorisés** — suffisant pour 4.14.7, mais le module `vulnerability-scanner` introduit depuis décompresse
+une base CVE qui dépasse cette limite sur 4.14.10+ et déclenche un **OOM kill en boucle** (visible dans
+`dmesg` : `Memory cgroup out of memory`, et `exitCode: 137` sur le pod). Remonté à **1 Gi** dans
+`wazuh-master-sts.yaml`/`wazuh-worker-sts.yaml` de ce repo.
 
 ⚠️ Les certificats TLS (`wazuh/certs/`) ne sont **pas commités** — ce sont des clés privées générées
 localement à partir des scripts `generate_certs.sh` fournis par Wazuh. Le script de déploiement les
