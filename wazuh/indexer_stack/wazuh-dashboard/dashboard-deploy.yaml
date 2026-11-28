@@ -33,6 +33,19 @@ spec:
       containers:
         - name: wazuh-dashboard
           image: 'wazuh/wazuh-dashboard:4.14.7'
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -e
+              DASHBOARD_USERNAME="${DASHBOARD_USERNAME:-kibanaserver}"
+              DASHBOARD_PASSWORD="${DASHBOARD_PASSWORD:-kibanaserver}"
+              INSTALL_DIR=/usr/share/wazuh-dashboard
+              yes | "$INSTALL_DIR"/bin/opensearch-dashboards-keystore create --allow-root
+              echo "$DASHBOARD_USERNAME" | "$INSTALL_DIR"/bin/opensearch-dashboards-keystore add opensearch.username --stdin --allow-root
+              echo "$DASHBOARD_PASSWORD" | "$INSTALL_DIR"/bin/opensearch-dashboards-keystore add opensearch.password --stdin --allow-root
+              echo "$OIDC_CLIENT_SECRET" | "$INSTALL_DIR"/bin/opensearch-dashboards-keystore add opensearch_security.openid.client_secret --stdin --allow-root
+              /wazuh_app_config.sh "$WAZUH_UI_REVISION"
+              exec "$INSTALL_DIR"/bin/opensearch-dashboards -c "$INSTALL_DIR"/config/opensearch_dashboards.yml
           resources:
             limits:
               cpu: 500m
@@ -98,3 +111,8 @@ spec:
                 secretKeyRef:
                   name: wazuh-api-cred
                   key: password
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: wazuh-dashboard-openid
+                  key: client-secret

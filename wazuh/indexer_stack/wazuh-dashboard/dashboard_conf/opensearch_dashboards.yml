@@ -15,3 +15,12 @@ uiSettings.overrides.defaultRoute: /app/wz-home
 opensearch_security.cookie.ttl: 900000
 opensearch_security.session.ttl: 900000
 opensearch_security.session.keepalive: true
+opensearch_security.cookie.secure: true
+
+# SSO Okta (OIDC natif du Dashboard) — client_secret dans le keystore, pas ici (voir entrypoint)
+opensearch_security.auth.type: "openid"
+opensearch_security.openid.connect_url: "https://integrator-5794983.okta.com/.well-known/openid-configuration"
+opensearch_security.openid.client_id: "0oa17slx9la4FGXEw698"
+opensearch_security.openid.scope: "openid email profile"
+opensearch_security.openid.base_redirect_url: "https://wazuh.localhost"
+opensearch_security.openid.logout_url: ""
