@@ -1,0 +1,49 @@
+<!--
+  Règles locales du lab : contrôle du bastion d'administration (IAM-JIT-PAM, bastion-lab).
+  Sur DC1, seul le compte injecté par le bastion (adm-bastion-dc) doit ouvrir des sessions à
+  distance (RDP, type d'ouverture de session 10). Toute autre ouverture de session RDP contourne le
+  bastion : pas de ticket, pas d'approbateur, pas d'enregistrement.
+
+  Chaîne Wazuh : 4624 -> 60106 -> 92651 (session à distance) -> 92653 (RDP), ou 92652 (NTLM) puis
+  92657 (NTLM avec poste nommé). Les règles 100200 et 100201 se rattachent aux trois : sans cela, une
+  session du bastion authentifiée en NTLM s'arrêterait sur 92657 (« pass-the-hash possible »), Wazuh
+  examinant les règles enfants de la plus haute à la plus basse. 4625 -> 60104 -> 60105 (ouverture de session refusée) -> 100202.
+  Ce fichier est monté dans /wazuh-config-mount/etc/rules/ et recopié à chaque démarrage du
+  manager (master) ; le cluster Wazuh le synchronise vers le worker.
+-->
+<group name="windows,bastion,rdp,">
+
+  <!-- Session RDP ouverte par le compte du bastion : attendue, tracée sans alerte. -->
+  <rule id="100200" level="3">
+    <if_sid>92652, 92653, 92657</if_sid>
+    <field name="win.eventdata.logonType">^10$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^adm-bastion-dc$</field>
+    <description>RDP sur $(win.system.computer) par le compte du bastion (adm-bastion-dc)</description>
+    <group>bastion_session,</group>
+  </rule>
+
+  <!-- Session RDP ouverte par tout autre compte : contournement du bastion. -->
+  <rule id="100201" level="12">
+    <if_sid>92652, 92653, 92657</if_sid>
+    <field name="win.eventdata.logonType">^10$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2" negate="yes">(?i)^adm-bastion-dc$</field>
+    <description>RDP hors bastion sur $(win.system.computer) : session ouverte par $(win.eventdata.targetDomainName)\$(win.eventdata.targetUserName) depuis $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1021.001</id>
+    </mitre>
+    <group>bastion_bypass,</group>
+  </rule>
+
+  <!-- Ouverture de session RDP refusée (droit absent, mot de passe faux sans NLA) : tentative. -->
+  <rule id="100202" level="10">
+    <if_sid>60105</if_sid>
+    <field name="win.system.eventID">^4625$</field>
+    <field name="win.eventdata.logonType">^10$</field>
+    <description>Tentative de RDP hors bastion refusée sur $(win.system.computer) : $(win.eventdata.targetDomainName)\$(win.eventdata.targetUserName) depuis $(win.eventdata.ipAddress) (statut $(win.eventdata.status))</description>
+    <mitre>
+      <id>T1021.001</id>
+    </mitre>
+    <group>bastion_bypass,</group>
+  </rule>
+
+</group>
