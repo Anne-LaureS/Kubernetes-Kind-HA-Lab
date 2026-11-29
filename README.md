@@ -734,16 +734,26 @@ wazuh-envs/kind-env` suffit.
 **Test des règles.** `wazuh-logtest` ne convient pas : il ne passe pas par le décodeur interne des
 journaux Windows (l'agent envoie l'évènement au format XML de Windows, décodé par le manager). Le
 script [`scripts/test-wazuh-rules.sh`](scripts/test-wazuh-rules.sh) envoie donc chaque évènement de
-[`wazuh/tests/bastion-rdp-events.txt`](wazuh/tests/bastion-rdp-events.txt) au moteur d'analyse comme
-le ferait un agent, et vérifie la règle déclenchée :
+[`wazuh/tests/`](wazuh/tests/) (un fichier par famille de règles) au moteur d'analyse comme le
+ferait un agent, et vérifie la règle déclenchée :
 
 ```text
-OK   adm-bastion-dc  type 10 attendu 100200  obtenu 100200
-OK   adm-bastion-dc  type 10 attendu 100200  obtenu 100200     (authentification NTLM)
-OK   kamenjah        type 10 attendu 100201  obtenu 100201
-OK   Administrateur  type 10 attendu 100201  obtenu 100201     (authentification NTLM)
-OK   adm-mfabre      type 10 attendu 100202  obtenu 100202
-OK   kamenjah        type 3  attendu aucune  obtenu aucune     (ouverture de session réseau)
+== bastion-rdp-events.txt
+OK    4624 adm-bastion-dc, ouverture de session type 10   attendu 100200  obtenu 100200
+OK    4624 adm-bastion-dc, ouverture de session type 10   attendu 100200  obtenu 100200   (NTLM)
+OK    4624 kamenjah, ouverture de session type 10         attendu 100201  obtenu 100201
+OK    4624 Administrateur, ouverture de session type 10   attendu 100201  obtenu 100201   (NTLM)
+OK    4625 adm-mfabre, ouverture de session type 10       attendu 100202  obtenu 100202
+OK    4624 kamenjah, ouverture de session type 3          attendu aucune  obtenu aucune
+== privileged-groups-events.txt
+OK    4728 svc-jit-pam -> PAM-Privileged-Test             attendu 100210  obtenu 100210
+OK    4728 Administrateur -> PAM-Privileged-Test          attendu 100211  obtenu 100211
+OK    4732 kamenjah -> CoreBanking-Admin                  attendu 100211  obtenu 100211
+OK    4756 Administrateur -> Paiements-Admin              attendu 100211  obtenu 100211
+OK    4728 Administrateur -> Admins du domaine            attendu 100212  obtenu 100212
+OK    4732 svc-jit-pam -> Administrateurs                 attendu 100212  obtenu 100212
+OK    4728 Administrateur -> RH-Standard                  attendu aucune  obtenu aucune
+OK    4729 svc-jit-pam -> PAM-Privileged-Test             attendu aucune  obtenu aucune
 0 échec(s)
 ```
 
@@ -806,6 +816,37 @@ Protocol, tactique *Lateral Movement*), source `EventChannel`, traitée par le w
   lab : le pare-feu limite l'enregistrement à DC1. À changer avant toute autre exposition.
 - La règle protège le RDP. Une administration par d'autres voies (PowerShell à distance, WMI,
   console de la VM) n'est pas couverte par ces trois règles.
+
+### 🔹 Attribution des privilèges : alerte « privilège accordé hors JIT »
+
+Même logique pour les groupes à privilège. Le JIT d'IAM-JIT-PAM écrit dans l'annuaire avec son
+propre compte de service, `svc-jit-pam`, qui n'a que le droit de modifier les membres des groupes
+qu'il gère. Un ajout dans un groupe à privilège par un autre compte contourne le JIT : pas de
+durée, pas d'approbateur, pas de révocation automatique.
+
+| Règle | Niveau | Évènement (4728, 4732 ou 4756 : membre ajouté à un groupe global, local ou universel) |
+|---|---|---|
+| 100210 | 3 | ajout à un groupe `PAM-*` ou `*-Admin` par `svc-jit-pam` : accès JIT, tracé |
+| 100211 | **12** | même ajout par tout autre compte : privilège accordé hors JIT (MITRE T1098) |
+| 100212 | **14** | ajout à un groupe de niveau 0, reconnu par son SID (Administrateurs `S-1-5-32-544`, Admins du domaine `-512`, du schéma `-518`, de l'entreprise `-519`), par qui que ce soit |
+
+Les groupes de niveau 0 ont déjà des règles intégrées de niveau 12 (« Domain Admins Group Changed »…),
+qui ne disent pas qui a ajouté qui. La règle 100212 s'y rattache aussi, avec un message explicite.
+Les SID rendent la règle indépendante de la langue de Windows (Admins du domaine / Domain Admins).
+
+**Résultat sur le lab**, à la même seconde : un accès JIT normal (`adm-mfabre`, accordé par
+`svc-jit-pam`) donne la trace 100210 ; un ajout manuel au même groupe par `Administrateur` donne
+l'alerte 100211 de niveau 12 :
+
+```text
+4728 | règle 100211 niveau 12 | Privilège accordé hors JIT : CN=Christophe Bonnin (adm-cbonnin),OU=Admins,DC=society,DC=local ajouté à SOCIETY\PAM-Privileged-Test par SOCIETY\Administrateur
+4728 | règle 100210 niveau 3  | Accès JIT : CN=Mathieu Fabre (adm-mfabre),OU=Admins,DC=society,DC=local ajouté à PAM-Privileged-Test par svc-jit-pam
+```
+
+<p align="center">
+  <img src="screenshots/wazuh-alerte-hors-jit.png" width="90%" alt="Alertes Wazuh de DC1 : ajout par Administrateur (hors JIT) et par svc-jit-pam (JIT)" />
+</p>
+
 ---
 
 # ⏸️ 13. Mettre le labo en pause / le reprendre
