@@ -32,6 +32,39 @@ Ce lab est conçu pour l’expérimentation et la démonstration de concepts Kub
 
 ---
 
+### 🗺️ En un coup d'œil
+
+Le risque traité (en rouge), ce que fait le dépôt, ce qu'il apporte. Une couleur par dépôt, la même dans tout le portfolio.
+
+```mermaid
+%%{init: {"theme":"base","flowchart":{"wrappingWidth":300,"nodeSpacing":30,"rankSpacing":45},"themeVariables":{"fontSize":"17px","lineColor":"#8c959f","primaryTextColor":"#1f2328","edgeLabelBackground":"#ffffff"}}}%%
+flowchart TB
+  R["❓ Un service doit tenir<br/>la perte d'un nœud, et ce qui<br/>contourne les contrôles doit se voir"]:::risk
+  APP["☸️ Cluster KinD HA<br/>1 control-plane + 2 workers,<br/>applications v1 / v2, répliques,<br/>autoscaling (HPA), Ingress"]:::k8s
+  OK["🔑 Okta<br/>SSO devant le dashboard Wazuh,<br/>journal système"]:::okta
+  PAM["⏱️ DC1 du lab IAM<br/>bastion, juste-à-temps"]:::pam
+  MON["☸️ Observabilité<br/>Prometheus, Grafana,<br/>Alertmanager, Elasticsearch"]:::k8s
+  W["☸️ SIEM Wazuh<br/>règles locales testées"]:::k8s
+  V["✅ Disponibilité mesurée,<br/>et alerte sur RDP hors bastion,<br/>privilège hors JIT, jeton ou rôle Okta"]:::value
+  R --> APP
+  APP --> MON
+  OK --> W
+  PAM --> W
+  MON --> V
+  W --> V
+  classDef risk fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
+  classDef value fill:#ffffff,stroke:#1f2328,stroke-width:2px,color:#1f2328
+  classDef ad fill:#ffffff,stroke:#8c959f,stroke-dasharray:4 3,color:#1f2328
+  classDef aud fill:#ccfbf1,stroke:#0d9488,stroke-width:2px,color:#1f2328
+  classDef rec fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#1f2328
+  classDef jml fill:#fef9c3,stroke:#ca8a04,stroke-width:2px,color:#1f2328
+  classDef pam fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#1f2328
+  classDef okta fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1f2328
+  classDef bind fill:#fce7f3,stroke:#db2777,stroke-width:2px,color:#1f2328
+  classDef k8s fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#1f2328
+  classDef gov fill:#e2e8f0,stroke:#475569,stroke-width:2px,color:#1f2328
+```
+
 ### 📑 Sommaire
 
 1. [Architecture du projet](#️-1-architecture-du-projet)
@@ -858,51 +891,36 @@ Le SIEM voit maintenant les deux portes d'entrée du lab : l'annuaire (agent de 
 système, *System Log API*). Une couleur par dépôt :
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"lineColor":"#8c959f","primaryTextColor":"#1f2328","fontSize":"14px"}}}%%
-flowchart LR
-  subgraph OKTA["Okta-SSO-Debug-Lab"]
-    direction TB
-    T["Organisation Okta<br/>SSO de midPoint, du bastion, de Wazuh<br/>MFA par criticité"]
-    L["Journal système<br/>/api/v1/logs"]
-    T --> L
-  end
-  subgraph PAM["IAM-JIT-PAM"]
-    direction TB
-    B["Bastion Guacamole<br/>RDP par adm-bastion-dc"]
-    J["Accès juste-à-temps<br/>par svc-jit-pam"]
-    DC["DC1 + agent Wazuh<br/>4624, 4625, 4728…"]
-    B --> DC
-    J --> DC
-  end
-  subgraph K8S["Kubernetes-Kind-HA-Lab : Wazuh"]
-    direction TB
-    C["Collecteur okta-system-log.py<br/>chaque minute, curseur « next »"]
-    S[("Secret Kubernetes<br/>clé privée wazuh-okta-logs")]
-    M["Manager : règles locales<br/>1002xx annuaire · 1003xx Okta"]
-    D["Indexer + dashboard<br/>SSO Okta"]
-    S -. "private_key_jwt" .-> C
-    C --> M
-    M --> D
-  end
-  subgraph REC["IAM-Access-Recertification"]
-    R["Registre des comptes techniques<br/>wazuh-okta-logs : propriétaire, droits"]
-  end
-  L -- "OAuth 2.0, okta.logs.read<br/>jeton d'une heure" --> C
-  DC -- "agent, 1514" --> M
-  R -. "revue des identités<br/>non humaines" .-> C
-
-  classDef okta fill:#dbeafe,stroke:#2563eb,color:#1f2328
-  classDef pam fill:#ffedd5,stroke:#ea580c,color:#1f2328
-  classDef k8s fill:#ede9fe,stroke:#7c3aed,color:#1f2328
-  classDef rec fill:#dcfce7,stroke:#16a34a,color:#1f2328
-  class T,L okta
-  class B,J,DC pam
-  class C,S,M,D k8s
-  class R rec
-  style OKTA fill:#eff6ff,stroke:#2563eb
-  style PAM fill:#fff7ed,stroke:#ea580c
-  style K8S fill:#f5f3ff,stroke:#7c3aed
-  style REC fill:#f0fdf4,stroke:#16a34a
+%%{init: {"theme":"base","flowchart":{"wrappingWidth":300,"nodeSpacing":30,"rankSpacing":45},"themeVariables":{"fontSize":"17px","lineColor":"#8c959f","primaryTextColor":"#1f2328","edgeLabelBackground":"#ffffff"}}}%%
+flowchart TB
+  T["🔑 <b>Okta-SSO-Debug-Lab</b><br/>organisation Okta : SSO de midPoint,<br/>du bastion et de Wazuh"]:::okta
+  B["⏱️ <b>IAM-JIT-PAM</b><br/>bastion (adm-bastion-dc),<br/>juste-à-temps (svc-jit-pam)"]:::pam
+  REG["🔁 <b>IAM-Access-Recertification</b><br/>registre : wazuh-okta-logs,<br/>propriétaire, droits"]:::rec
+  L["🔑 Journal système Okta<br/>/api/v1/logs"]:::okta
+  DC["⏱️ DC1 + agent Wazuh<br/>4624, 4625, 4728…"]:::pam
+  S[("☸️ Secret Kubernetes<br/>clé privée wazuh-okta-logs")]:::k8s
+  C["☸️ <b>Collecteur okta-system-log.py</b><br/>chaque minute, curseur « next »"]:::k8s
+  M["☸️ <b>Manager Wazuh</b><br/>règles 1002xx annuaire · 1003xx Okta"]:::k8s
+  D["☸️ Indexer + dashboard<br/>SSO Okta"]:::k8s
+  T --> L
+  B --> DC
+  L -- "OAuth 2.0, okta.logs.read,<br/>jeton d'une heure" --> C
+  S -. "private_key_jwt" .-> C
+  REG -. "revue des identités<br/>non humaines" .-> C
+  C --> M
+  DC -- "agent, port 1514" --> M
+  M --> D
+  classDef risk fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
+  classDef value fill:#ffffff,stroke:#1f2328,stroke-width:2px,color:#1f2328
+  classDef ad fill:#ffffff,stroke:#8c959f,stroke-dasharray:4 3,color:#1f2328
+  classDef aud fill:#ccfbf1,stroke:#0d9488,stroke-width:2px,color:#1f2328
+  classDef rec fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#1f2328
+  classDef jml fill:#fef9c3,stroke:#ca8a04,stroke-width:2px,color:#1f2328
+  classDef pam fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#1f2328
+  classDef okta fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1f2328
+  classDef bind fill:#fce7f3,stroke:#db2777,stroke-width:2px,color:#1f2328
+  classDef k8s fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#1f2328
+  classDef gov fill:#e2e8f0,stroke:#475569,stroke-width:2px,color:#1f2328
 ```
 
 **Collecte.** [`okta-system-log.py`](wazuh/wazuh_managers/okta/okta-system-log.py) tourne dans le
