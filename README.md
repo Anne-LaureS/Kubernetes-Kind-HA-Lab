@@ -702,6 +702,110 @@ côté backend (confirmé dans `kubectl -n wazuh logs deploy/wazuh-dashboard`, r
 juste un décalage de timeout côté interface sous ces contraintes réseau. Sans impact sur les données
 déjà indexées (alertes, FIM, etc.), uniquement sur ce badge de statut.
 
+### 🔹 Agent Windows sur le contrôleur de domaine : alerte « RDP hors bastion »
+
+Le bastion d'administration d'[IAM-JIT-PAM](https://github.com/Anne-LaureS/IAM-JIT-PAM/tree/main/bastion-lab)
+(Apache Guacamole) est le seul chemin prévu pour administrer le contrôleur de domaine du lab
+(DC1) : il ouvre les sessions RDP avec un compte dédié, `adm-bastion-dc`, dont le mot de passe est
+injecté depuis le coffre et change après chaque session. Les comptes de secours (`Administrateur`,
+`kamenjah`) gardent pourtant un accès RDP direct. Wazuh signale en temps réel chaque session qui
+contourne le bastion : un agent sur DC1 envoie le journal Sécurité, et trois règles locales
+([`local_rules.xml`](wazuh/wazuh_managers/wazuh_conf/local_rules.xml)) classent les ouvertures de
+session RDP (type 10) :
+
+| Règle | Niveau | Évènement |
+|---|---|---|
+| 100200 | 3 | session RDP ouverte par `adm-bastion-dc` : attendue, tracée |
+| 100201 | **12** | session RDP ouverte par **tout autre compte** : contournement du bastion (MITRE T1021.001) |
+| 100202 | 10 | ouverture de session RDP refusée (4625) : tentative de contournement, avec le motif du refus |
+
+**Rattachement aux règles Wazuh.** Une ouverture de session réussie (4624) suit la chaîne
+`60106 → 92651` (session à distance), puis `92653` (RDP), ou `92652` (NTLM) puis `92657` (NTLM avec
+poste nommé). Wazuh examine les règles enfants **de la plus haute à la plus basse** : rattachées à la
+seule `92653`, les règles du bastion n'auraient jamais vu une session authentifiée en NTLM, et une
+session normale du bastion aurait été signalée « pass-the-hash possible » par `92657`. Elles sont
+donc rattachées aux trois.
+
+**Déploiement.** Le fichier fait partie de la ConfigMap `wazuh-conf` et il est monté dans le manager
+master (`/wazuh-config-mount/etc/rules/`), recopié à chaque démarrage ; le cluster Wazuh le
+synchronise vers le worker, qui analyse les évènements des agents. `kubectl apply -k
+wazuh-envs/kind-env` suffit.
+
+**Test des règles.** `wazuh-logtest` ne convient pas : il ne passe pas par le décodeur interne des
+journaux Windows (l'agent envoie l'évènement au format XML de Windows, décodé par le manager). Le
+script [`scripts/test-wazuh-rules.sh`](scripts/test-wazuh-rules.sh) envoie donc chaque évènement de
+[`wazuh/tests/bastion-rdp-events.txt`](wazuh/tests/bastion-rdp-events.txt) au moteur d'analyse comme
+le ferait un agent, et vérifie la règle déclenchée :
+
+```text
+OK   adm-bastion-dc  type 10 attendu 100200  obtenu 100200
+OK   adm-bastion-dc  type 10 attendu 100200  obtenu 100200     (authentification NTLM)
+OK   kamenjah        type 10 attendu 100201  obtenu 100201
+OK   Administrateur  type 10 attendu 100201  obtenu 100201     (authentification NTLM)
+OK   adm-mfabre      type 10 attendu 100202  obtenu 100202
+OK   kamenjah        type 3  attendu aucune  obtenu aucune     (ouverture de session réseau)
+0 échec(s)
+```
+
+Ces évènements de test produisent de vraies alertes, rattachées à l'agent du manager
+(`wazuh-manager-master-0`) : filtrer sur `agent.name:DC1` pour ne voir que celles du contrôleur.
+
+**Raccorder DC1.** Le cluster KinD n'est publié que sur la machine locale ; la VM DC1 est sur le
+réseau VMware `192.168.10.0/24`, où le poste a l'adresse `192.168.10.1`. Le `kubectl` de Windows
+(celui de Docker Desktop, avec le kubeconfig de `kind get kubeconfig`, serveur `127.0.0.1`) publie
+l'enregistrement (1515) et la réception des évènements (1514) sur cette seule adresse :
+
+```powershell
+kubectl -n wazuh port-forward --address 192.168.10.1 svc/wazuh 1515:1515
+kubectl -n wazuh port-forward --address 192.168.10.1 svc/wazuh-workers 1514:1514
+
+# Pare-feu Windows (PowerShell administrateur) : DC1, et lui seul
+New-NetFirewallRule -DisplayName 'Wazuh - agent DC1 (lab)' -Direction Inbound -Protocol TCP `
+  -LocalAddress 192.168.10.1 -LocalPort 1514,1515 -RemoteAddress 192.168.10.29 -Action Allow -Profile Any
+```
+
+⚠️ Si Windows a proposé « Autoriser l'accès ? » pour `kubectl.exe` au premier `port-forward` et que
+la fenêtre a été fermée sans accepter, il crée des règles de **blocage** pour ce programme, qui
+l'emportent sur toute autorisation : DC1 répond au ping mais `Test-NetConnection 192.168.10.1 -Port
+1515` échoue. Les retirer (PowerShell administrateur) :
+
+```powershell
+Get-NetFirewallApplicationFilter -Program '*kubectl.exe' | Get-NetFirewallRule | ? Action -eq 'Block' | Remove-NetFirewallRule
+```
+
+Sur DC1 (PowerShell administrateur), agent de même version que le manager :
+
+```powershell
+Invoke-WebRequest -Uri https://packages.wazuh.com/4.x/windows/wazuh-agent-4.14.11-1.msi -OutFile $env:TEMP\wazuh-agent.msi
+msiexec.exe /i $env:TEMP\wazuh-agent.msi /q WAZUH_MANAGER='192.168.10.1' WAZUH_REGISTRATION_PASSWORD='password' WAZUH_AGENT_NAME='DC1'
+NET START WazuhSvc
+```
+
+**Résultat.** Session RDP directe avec `SOCIETY\Administrateur` depuis le poste : l'alerte 100201
+(niveau 12) arrive dans le dashboard quelques secondes après l'ouverture de session, traitée par le
+worker et indexée (*Threat Hunting*, `rule.groups:bastion_bypass and agent.name:DC1`) :
+
+<p align="center">
+  <img src="screenshots/wazuh-alerte-rdp-hors-bastion.png" width="90%" alt="Alerte Wazuh RDP hors bastion : agent DC1, compte Administrateur, depuis 192.168.10.1" />
+</p>
+
+Détail de l'alerte : règle 100201, niveau 12, groupe `bastion_bypass`, MITRE T1021.001 (Remote Desktop
+Protocol, tactique *Lateral Movement*), source `EventChannel`, traitée par le worker.
+
+<p align="center">
+  <img src="screenshots/wazuh-alerte-rdp-regle.png" width="75%" alt="Détail de l'alerte : règle 100201, niveau 12, MITRE T1021.001" />
+</p>
+
+**Limites du lab.**
+
+- Les `port-forward` tombent dès que la session `kubectl` s'arrête ou que le pod redémarre : l'agent
+  met alors ses évènements en file d'attente et les renvoie à la reconnexion. En production, le
+  manager aurait une adresse stable (Service `LoadBalancer` ou nœud dédié).
+- Le mot de passe d'enregistrement des agents est celui des manifests officiels (`password`, dans
+  `wazuh/secrets/wazuh-authd-pass-secret.yaml`), comme les autres secrets de démonstration de ce
+  lab : le pare-feu limite l'enregistrement à DC1. À changer avant toute autre exposition.
+- La règle protège le RDP. Une administration par d'autres voies (PowerShell à distance, WMI,
+  console de la VM) n'est pas couverte par ces trois règles.
 ---
 
 # ⏸️ 13. Mettre le labo en pause / le reprendre
