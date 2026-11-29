@@ -21,7 +21,8 @@ Ce projet met en place un environnement Kubernetes local **reproductible**, bas�
 - un **Service** + **Ingress** pour exposer l’app
 - un **stack de monitoring complet** (Prometheus, Grafana, Alertmanager) via kube‑prometheus‑stack
 - **Elasticsearch** + **Metricbeat** pour la santé du cluster ES lui-même
-- un **SIEM Wazuh** (manager, indexer, dashboard) déployé en single-node sur le cluster
+- un **SIEM Wazuh** (manager, indexer, dashboard) déployé en single-node sur le cluster, alimenté par le
+  contrôleur de domaine du lab IAM (bastion, accès juste-à-temps) et par le journal système Okta
 
 Ce lab est conçu pour l’expérimentation et la démonstration de concepts Kubernetes dans un environnement maîtrisé.
 
@@ -71,7 +72,8 @@ Ce lab est conçu pour l’expérimentation et la démonstration de concepts Kub
 - **Elasticsearch**
 
 ### 🔹 SIEM
-- **Wazuh manager** (master + worker) → collecte et analyse d'événements de sécurité
+- **Wazuh manager** (master + worker) → collecte et analyse d'événements de sécurité : agent de DC1,
+  journal système Okta (collecteur OAuth 2.0 dans le master)
 - **Wazuh indexer** → stockage (fork d'OpenSearch, cluster distinct de l'Elasticsearch de la section 9)
 - **Wazuh dashboard** → visualisation des alertes de sécurité
 
@@ -139,7 +141,9 @@ Kubernetes-Kind-HA-Lab/
 │   ├── deploy-grafana.sh
 │   ├── deploy-ingress.sh
 │   ├── deploy-oauth2-proxy.sh
-│   └── deploy-wazuh.sh
+│   ├── deploy-okta-system-log.sh  (clé et configuration du collecteur Okta)
+│   ├── deploy-wazuh.sh
+│   └── test-wazuh-rules.sh       (tests des règles locales et du collecteur)
 ├── .github/
 │   └── workflows/
 │       └── grafana-deploy.yml
@@ -152,7 +156,8 @@ Kubernetes-Kind-HA-Lab/
 │   ├── base/
 │   ├── certs/                  (générés localement, non commités)
 │   ├── secrets/
-│   ├── wazuh_managers/
+│   ├── wazuh_managers/       (wazuh_conf/ : configuration, règles locales ; okta/ : collecteur)
+│   ├── tests/                (évènements de test, injecteur, tests du collecteur)
 │   └── indexer_stack/
 ├── ingress-certs/          (certificat TLS de l'Ingress, généré localement, non commité)
 ├── wazuh-envs/
@@ -846,6 +851,115 @@ l'alerte 100211 de niveau 12 :
 <p align="center">
   <img src="screenshots/wazuh-alerte-hors-jit.png" width="90%" alt="Alertes Wazuh de DC1 : ajout par Administrateur (hors JIT) et par svc-jit-pam (JIT)" />
 </p>
+
+### 🔹 Journal système Okta : ce qui affaiblit l'authentification ou élargit les droits
+
+Le SIEM voit maintenant les deux portes d'entrée du lab : l'annuaire (agent de DC1) et Okta (journal
+système, *System Log API*). Une couleur par dépôt :
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"lineColor":"#8c959f","primaryTextColor":"#1f2328","fontSize":"14px"}}}%%
+flowchart LR
+  subgraph OKTA["Okta-SSO-Debug-Lab"]
+    direction TB
+    T["Organisation Okta<br/>SSO de midPoint, du bastion, de Wazuh<br/>MFA par criticité"]
+    L["Journal système<br/>/api/v1/logs"]
+    T --> L
+  end
+  subgraph PAM["IAM-JIT-PAM"]
+    direction TB
+    B["Bastion Guacamole<br/>RDP par adm-bastion-dc"]
+    J["Accès juste-à-temps<br/>par svc-jit-pam"]
+    DC["DC1 + agent Wazuh<br/>4624, 4625, 4728…"]
+    B --> DC
+    J --> DC
+  end
+  subgraph K8S["Kubernetes-Kind-HA-Lab : Wazuh"]
+    direction TB
+    C["Collecteur okta-system-log.py<br/>chaque minute, curseur « next »"]
+    S[("Secret Kubernetes<br/>clé privée wazuh-okta-logs")]
+    M["Manager : règles locales<br/>1002xx annuaire · 1003xx Okta"]
+    D["Indexer + dashboard<br/>SSO Okta"]
+    S -. "private_key_jwt" .-> C
+    C --> M
+    M --> D
+  end
+  subgraph REC["IAM-Access-Recertification"]
+    R["Registre des comptes techniques<br/>wazuh-okta-logs : propriétaire, droits"]
+  end
+  L -- "OAuth 2.0, okta.logs.read<br/>jeton d'une heure" --> C
+  DC -- "agent, 1514" --> M
+  R -. "revue des identités<br/>non humaines" .-> C
+
+  classDef okta fill:#dbeafe,stroke:#2563eb,color:#1f2328
+  classDef pam fill:#ffedd5,stroke:#ea580c,color:#1f2328
+  classDef k8s fill:#ede9fe,stroke:#7c3aed,color:#1f2328
+  classDef rec fill:#dcfce7,stroke:#16a34a,color:#1f2328
+  class T,L okta
+  class B,J,DC pam
+  class C,S,M,D k8s
+  class R rec
+  style OKTA fill:#eff6ff,stroke:#2563eb
+  style PAM fill:#fff7ed,stroke:#ea580c
+  style K8S fill:#f5f3ff,stroke:#7c3aed
+  style REC fill:#f0fdf4,stroke:#16a34a
+```
+
+**Collecte.** [`okta-system-log.py`](wazuh/wazuh_managers/okta/okta-system-log.py) tourne dans le
+master, lancé chaque minute par le module `command` de Wazuh ([`master.conf`](wazuh/wazuh_managers/wazuh_conf/master.conf)).
+Il lit les nouveaux évènements et les écrit en JSON, une ligne par évènement, dans un fichier que
+Wazuh lit comme un journal (`localfile`, format `json`).
+- **Identité :** une application de service dédiée, `wazuh-okta-logs`. Elle n'a que
+  l'autorisation `okta.logs.read` et le rôle Read-Only Administrator, et se connecte par
+  `client_credentials` + `private_key_jwt` avec un jeton d'une heure. Ce n'est pas celle des scripts
+  en lecture ([`iam-lab-lecture`](https://github.com/Anne-LaureS/Okta-SSO-Debug-Lab/tree/main/api-oauth)) :
+  une identité par usage. Si le SIEM était compromis, sa clé ne permettrait que de lire le journal.
+- **Clé :** elle reste dans le Secret Kubernetes `okta-system-log`, jamais dans le dépôt.
+- **Reprise :** le collecteur suit le lien `next` d'Okta, conservé d'un passage à l'autre. Rien n'est
+  relu, rien n'est perdu.
+- **Pannes :** une panne (jeton refusé, Okta injoignable) produit une alerte, rappelée toutes les
+  heures tant qu'elle dure.
+
+```bash
+scripts/deploy-okta-system-log.sh cle                      # clé : privée dans le Secret, publique (JWK) affichée
+# Okta : Applications > API Services « wazuh-okta-logs », clé publique, DPoP décoché,
+#        autorisation okta.logs.read, rôle Read-Only Administrator
+scripts/deploy-okta-system-log.sh config <organisation>.okta.com <client_id>
+```
+
+| Règle | Niveau | Évènement Okta |
+|---|---|---|
+| 100300 | 3 | tout évènement : tracé |
+| 100301 / 100302 | 5 / **10** | connexion refusée ; 5 refus en 5 minutes pour un même compte (force brute, T1110) |
+| 100303 | **12** | jeton d'API SSWS créé : il agit avec tous les droits de son créateur (T1098.001) |
+| 100304 | **12** | rôle d'administration accordé, à une personne ou à une application (T1098.003) |
+| 100305 | **10** | politique d'authentification modifiée, désactivée ou supprimée (T1556) |
+| 100306 | **12** | facteur MFA retiré ou réinitialisé (T1556.006) |
+| 100307 | **12** | menace détectée par Okta, activité suspecte signalée (T1078.004) |
+| 100308 | 8 | autorisation d'API accordée à une application (T1098) |
+| 100309 | 8 | clé ou secret d'application créé, activé, supprimé (T1098.001) |
+| 100310 | **10** | secret client affiché dans la console : il a pu être copié (T1552) |
+| 100312 | **12** | jeton de rafraîchissement réutilisé après rotation : jeton possiblement volé (T1550.001) |
+| 100311 | **10** | collecteur en échec : plus aucun évènement Okta n'arrive |
+
+**Sur le journal réel du lab** (23 au 29/11/2026, 2 691 évènements), les règles font ressortir :
+
+| Constat | Règle |
+|---|---|
+| **5 jetons d'API SSWS créés en deux jours** (`iam-lab-mfa` deux fois, `iam-lab-midpoint`, `iam-lab-bastion`, `iam-lab-nhi-inventaire`), tous révoqués depuis. C'est ce qui a conduit à les remplacer par des applications de service | 100303 |
+| Rôle Read-only Admin accordé à `iam-lab-lecture` puis à `wazuh-okta-logs` | 100304 |
+| Secret client de `wazuh-lab-oauth2-proxy` **affiché 8 fois** le 28/11, pendant la mise au point du SSO de Wazuh | 100310 |
+| Chaque application de service reçoit d'abord un secret client, affiché puis supprimé au passage à la clé publique : la trace montre qu'aucun secret n'est resté actif | 100309, 100310 |
+| **Jeton de rafraîchissement réutilisé** le 28/11 à 13 h 41 : Okta a révoqué la chaîne de jetons | 100312 |
+
+Les 4 règles 100308, 100309, 100310 et 100312 ont été écrites après ce premier relevé, à partir de
+ce qu'il montrait. Leurs évènements réels ont été rejoués : 36 évènements, 36 alertes.
+
+**Tests** (`scripts/test-wazuh-rules.sh`) :
+- 33 cas d'injection, dont 19 Okta, et 11 tests du collecteur sans réseau : assertion signée et
+  vérifiée, `jti` unique, en-têtes `Link` multiples, vérification TLS, une alerte par panne ;
+- chaque alerte est rattachée à son évènement par son identifiant, parce que le vrai journal Okta
+  arrive en même temps sur le manager.
 
 ---
 
