@@ -22,3 +22,6 @@ ingress-certs/
 # OS / éditeur
 .DS_Store
 *.swp
+
+# Python
+__pycache__/

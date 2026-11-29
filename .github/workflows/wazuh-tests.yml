@@ -1,0 +1,47 @@
+# Tests hors cluster de l'intégration Wazuh : collecteur du journal système Okta (assertion JWT,
+# pagination, TLS, pannes), et validité XML des règles locales et de la configuration du manager.
+# Les règles elles-mêmes sont testées sur le manager déployé (scripts/test-wazuh-rules.sh).
+name: Wazuh
+
+on:
+  push:
+    branches: [main]
+    paths: ['wazuh/**', 'scripts/test-wazuh-rules.sh', '.github/workflows/wazuh-tests.yml']
+  pull_request:
+    paths: ['wazuh/**', 'scripts/test-wazuh-rules.sh', '.github/workflows/wazuh-tests.yml']
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  collecteur-okta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'   # version du Python embarqué dans Wazuh 4.14
+      - name: Dépendances (comme le manager Wazuh)
+        run: pip install cryptography==44.0.1
+      - name: Tests du collecteur
+        run: python wazuh/tests/test_okta_collector.py
+        env:
+          OKTA_COLLECTOR: wazuh/wazuh_managers/okta/okta-system-log.py
+      - name: XML des règles locales et de master.conf
+        run: |
+          python - <<'EOF'
+          import xml.etree.ElementTree as ET
+          for f in ('wazuh/wazuh_managers/wazuh_conf/local_rules.xml', 'wazuh/wazuh_managers/wazuh_conf/master.conf'):
+              ET.fromstring('<root>' + open(f, encoding='utf-8').read() + '</root>')
+              print('XML valide :', f)
+          EOF
+      - name: Chaque cas de test vise une règle locale existante
+        run: |
+          python - <<'EOF'
+          import re, glob
+          rules = set(re.findall(r'<rule id="(\d+)"', open('wazuh/wazuh_managers/wazuh_conf/local_rules.xml', encoding='utf-8').read()))
+          bad = [(f, l.split('\t')[0]) for f in glob.glob('wazuh/tests/*.txt') for l in open(f, encoding='utf-8')
+                 if l.strip() and l.split('\t')[0] not in rules | {'aucune'}]
+          print(len(rules), 'règles locales'); assert not bad, bad
+          EOF
