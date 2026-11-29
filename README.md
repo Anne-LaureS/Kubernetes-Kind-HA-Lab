@@ -37,8 +37,8 @@ Ce lab est conçu pour l’expérimentation et la démonstration de concepts Kub
 Le risque traité (en rouge), ce que fait le dépôt, ce qu'il apporte. Une couleur par dépôt, la même dans tout le portfolio.
 
 ```mermaid
-%%{init: {"theme":"base","flowchart":{"wrappingWidth":300,"nodeSpacing":30,"rankSpacing":45},"themeVariables":{"fontSize":"17px","lineColor":"#8c959f","primaryTextColor":"#1f2328","edgeLabelBackground":"#ffffff"}}}%%
-flowchart TB
+%%{init: {"flowchart":{"wrappingWidth":220}}}%%
+flowchart LR
   R["❓ Un service doit tenir<br/>la perte d'un nœud, et ce qui<br/>contourne les contrôles doit se voir"]:::risk
   APP["☸️ Cluster KinD HA<br/>1 control-plane + 2 workers,<br/>applications v1 / v2, répliques,<br/>autoscaling (HPA), Ingress"]:::k8s
   OK["🔑 Okta<br/>SSO devant le dashboard Wazuh,<br/>journal système"]:::okta
@@ -891,7 +891,7 @@ Le SIEM voit maintenant les deux portes d'entrée du lab : l'annuaire (agent de 
 système, *System Log API*). Une couleur par dépôt :
 
 ```mermaid
-%%{init: {"theme":"base","flowchart":{"wrappingWidth":300,"nodeSpacing":30,"rankSpacing":45},"themeVariables":{"fontSize":"17px","lineColor":"#8c959f","primaryTextColor":"#1f2328","edgeLabelBackground":"#ffffff"}}}%%
+%%{init: {"flowchart":{"wrappingWidth":220}}}%%
 flowchart TB
   T["🔑 <b>Okta-SSO-Debug-Lab</b><br/>organisation Okta : SSO de midPoint,<br/>du bastion et de Wazuh"]:::okta
   B["⏱️ <b>IAM-JIT-PAM</b><br/>bastion (adm-bastion-dc),<br/>juste-à-temps (svc-jit-pam)"]:::pam
