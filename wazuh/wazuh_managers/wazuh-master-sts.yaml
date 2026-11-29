@@ -37,6 +37,13 @@ spec:
         - name: wazuh-authd-pass
           secret:
             secretName: wazuh-authd-pass
+        # Journal système Okta : clé de l'application de service (scripts/deploy-okta-system-log.sh).
+        # Facultatif : sans ce Secret, le manager démarre et le collecteur ne fait rien.
+        - name: okta-system-log
+          secret:
+            secretName: okta-system-log
+            optional: true
+            defaultMode: 0400
       securityContext:
         fsGroup: 101
       containers:
@@ -58,6 +65,14 @@ spec:
             - name: config
               mountPath: /wazuh-config-mount/etc/rules/local_rules.xml
               subPath: local_rules.xml
+              readOnly: true
+            # Collecteur du journal système Okta, lancé par le module « command » (master.conf).
+            - name: config
+              mountPath: /okta-system-log/okta-system-log.py
+              subPath: okta-system-log.py
+              readOnly: true
+            - name: okta-system-log
+              mountPath: /okta-system-log/secret
               readOnly: true
             - name: filebeat-certs
               mountPath: /etc/ssl/root-ca.pem

@@ -95,3 +95,163 @@
   </rule>
 
 </group>
+
+<!--
+  Journal système Okta (System Log API), lu chaque minute par le collecteur du master
+  (wazuh_managers/okta/okta-system-log.py) : une ligne JSON par évènement, l'évènement Okta intact
+  sous « okta », ses cibles à plat dans « okta_targets ». Décodeur JSON intégré de Wazuh.
+  Ce qui est surveillé : ce qui affaiblit l'authentification ou élargit les droits dans Okta, et
+  qu'aucun processus du lab ne fait (les scripts utilisent des applications de service en lecture,
+  aucun jeton d'API, aucune attribution de rôle hors revue).
+-->
+<group name="okta,">
+
+  <!-- Tout évènement Okta : tracé, sans alerte. -->
+  <rule id="100300" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="integration">^okta$</field>
+    <field name="okta.eventType">\.</field>
+    <description>Okta : $(okta.displayMessage) ($(okta.eventType)), par $(okta.actor.alternateId)</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- Connexion refusée. -->
+  <rule id="100301" level="5">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType">^user.session.start$</field>
+    <field name="okta.outcome.result">^FAILURE$</field>
+    <description>Okta : connexion refusée pour $(okta.actor.alternateId) depuis $(okta.client.ipAddress) ($(okta.outcome.reason))</description>
+    <options>no_full_log</options>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <!-- Échecs répétés pour un même compte : force brute ou pulvérisation de mots de passe. -->
+  <rule id="100302" level="10" frequency="5" timeframe="300">
+    <if_matched_sid>100301</if_matched_sid>
+    <same_field>okta.actor.alternateId</same_field>
+    <description>Okta : 5 connexions refusées en 5 minutes pour $(okta.actor.alternateId), dernière depuis $(okta.client.ipAddress)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <!-- Jeton d'API SSWS créé : il agit avec tous les droits de son créateur, sans expiration courte. -->
+  <rule id="100303" level="12">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType">^system.api_token.create$</field>
+    <description>Okta : jeton d'API créé par $(okta.actor.alternateId) ($(okta_targets)) : il agit avec tous ses droits ; les scripts du lab utilisent des applications de service en lecture seule</description>
+    <mitre>
+      <id>T1098.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>okta_api_token,</group>
+  </rule>
+
+  <!-- Rôle d'administration Okta accordé (à une personne, un groupe ou une application de service). -->
+  <rule id="100304" level="12">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType" type="pcre2">\.privilege\.grant$</field>
+    <description>Okta : rôle d'administration accordé par $(okta.actor.alternateId) à $(okta_targets)</description>
+    <mitre>
+      <id>T1098.003</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>okta_admin_role,</group>
+  </rule>
+
+  <!-- Politique d'authentification ou d'accès modifiée, désactivée ou supprimée. -->
+  <rule id="100305" level="10">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType" type="pcre2">^policy\.(lifecycle|rule)\.(update|deactivate|delete)$</field>
+    <description>Okta : politique modifiée ($(okta.eventType)) par $(okta.actor.alternateId) : $(okta_targets)</description>
+    <mitre>
+      <id>T1556</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>okta_policy_change,</group>
+  </rule>
+
+  <!-- Facteur MFA retiré ou réinitialisé : la personne peut se connecter avec un facteur de moins. -->
+  <rule id="100306" level="12">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType" type="pcre2">^user\.mfa\.factor\.(deactivate|reset_all)$</field>
+    <description>Okta : facteur MFA retiré ($(okta.eventType)) pour $(okta_targets) par $(okta.actor.alternateId)</description>
+    <mitre>
+      <id>T1556.006</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>okta_mfa_removed,</group>
+  </rule>
+
+  <!-- Menace détectée par Okta, ou activité suspecte signalée par la personne elle-même. -->
+  <rule id="100307" level="12">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType" type="pcre2">^(security\.threat\.detected|user\.account\.report_suspicious_activity_by_enduser)$</field>
+    <description>Okta : activité suspecte ($(okta.eventType)) pour $(okta.actor.alternateId) depuis $(okta.client.ipAddress)</description>
+    <mitre>
+      <id>T1078.004</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>okta_threat,</group>
+  </rule>
+
+  <!-- Autorisation d'API Okta accordée à une application (okta.*.read, okta.*.manage...). -->
+  <rule id="100308" level="8">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType">^app.oauth2.admin.consent.grant$</field>
+    <description>Okta : autorisation d'API accordée par $(okta.actor.alternateId) : $(okta_targets)</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>okta_app_credentials,</group>
+  </rule>
+
+  <!-- Clé ou secret d'une application ajouté, activé ou supprimé : nouvelle façon de s'authentifier. -->
+  <rule id="100309" level="8">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType" type="pcre2">^app\.oauth2\.credentials\.lifecycle\.(create|activate|delete)$</field>
+    <description>Okta : identifiant d'application modifié ($(okta.eventType)) par $(okta.actor.alternateId) : $(okta_targets)</description>
+    <mitre>
+      <id>T1098.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>okta_app_credentials,</group>
+  </rule>
+
+  <!-- Secret client affiché dans la console : il peut avoir été copié. -->
+  <rule id="100310" level="10">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType">^app.oauth2.client.read_client_secret$</field>
+    <description>Okta : secret client affiché par $(okta.actor.alternateId) depuis $(okta.client.ipAddress) : $(okta_targets)</description>
+    <mitre>
+      <id>T1552</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>okta_app_credentials,</group>
+  </rule>
+
+  <!-- Jeton de rafraîchissement réutilisé après rotation : signe classique d'un jeton volé. -->
+  <rule id="100312" level="12">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType">^app.oauth2.token.detect_reuse$</field>
+    <description>Okta : jeton de rafraîchissement réutilisé ($(okta_targets)), depuis $(okta.client.ipAddress) : jeton possiblement volé, Okta a révoqué la chaîne</description>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>okta_token_reuse,</group>
+  </rule>
+  <!-- Collecteur en échec (jeton refusé, Okta injoignable) : le journal n'arrive plus. -->
+  <rule id="100311" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="integration">^okta$</field>
+    <field name="okta_collector.status">^error$</field>
+    <description>Okta : collecteur du journal système en échec ($(okta_collector.message)) : plus aucun évènement Okta n'arrive</description>
+    <options>no_full_log</options>
+    <group>okta_collector,</group>
+  </rule>
+
+</group>
