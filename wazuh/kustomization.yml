@@ -42,6 +42,8 @@ configMapGenerator:
       - wazuh_managers/wazuh_conf/worker.conf
       # Règles locales (contrôle du bastion d'administration), montées dans le master.
       - wazuh_managers/wazuh_conf/local_rules.xml
+      # Collecteur du journal système Okta (module « command » du master).
+      - wazuh_managers/okta/okta-system-log.py
   - name: dashboard-conf
     files:
       - indexer_stack/wazuh-dashboard/dashboard_conf/opensearch_dashboards.yml
