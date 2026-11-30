@@ -986,6 +986,13 @@ Okta (`data.okta.published`). Les colonnes sont choisies : ni adresse, ni IP, ni
   <img src="screenshots/wazuh-alertes-okta.png" width="90%" alt="Dashboard Wazuh : alertes Okta réelles, dont utilisateur supprimé (100313), rôle accordé (100304), autorisation d'API (100308), clés d'application (100309), secret client affiché (100310)" />
 </p>
 
+La synchronisation JML vue par le SIEM : chaque action de l'application de service `iam-jml-provisioning`,
+création, activation, groupes, désactivation, jusqu'à la suppression levée en alerte de niveau 10.
+
+<p align="center">
+  <img src="screenshots/wazuh-synchro-jml-okta.png" width="90%" alt="Dashboard Wazuh : actions de iam-jml-provisioning (création, groupes, désactivation) et suppression d'utilisateur en alerte 100313" />
+</p>
+
 Les 4 règles 100308, 100309, 100310 et 100312 ont été écrites après ce premier relevé, à partir de
 ce qu'il montrait. Leurs évènements réels ont été rejoués : 36 évènements, 36 alertes.
 
