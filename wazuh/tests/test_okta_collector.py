@@ -75,8 +75,28 @@ class Ligne(unittest.TestCase):
         w = collector.wrap(e)
         self.assertEqual(w['integration'], 'okta')
         self.assertEqual(w['okta_targets'], 'User:Zoe Petit (zoe.petit@society.local) | ROLE:Super Administrator')
-        self.assertIs(w['okta'], e)
+        self.assertEqual(w['okta']['eventType'], 'user.account.privilege.grant')
 
+    def test_types_stables_pour_l_indexer(self):
+        # Ce qui faisait rejeter les vrais évènements : un champ objet ici, valeur ailleurs, ou null.
+        e = {'uuid': 'u1', 'eventType': 'user.session.start', 'device': None,
+             'actor': {'id': '00u1', 'type': 'User', 'alternateId': 'a@society.local', 'displayName': 'A', 'detailEntry': None},
+             'client': {'userAgent': {'rawUserAgent': 'Mozilla/5.0', 'os': 'Windows'}, 'ipAddress': None,
+                        'geographicalContext': {'city': 'Paris', 'country': 'France', 'geolocation': {'lat': 48.8}}},
+             'outcome': {'result': 'FAILURE', 'reason': None}, 'debugContext': {'debugData': {'x': 1}}}
+        o = collector.curate(e)
+        def leaves(d):
+            for v in d.values():
+                if isinstance(v, dict):
+                    yield from leaves(v)
+                else:
+                    yield v
+        self.assertTrue(all(isinstance(v, str) for v in leaves(o)))
+        self.assertNotIn('device', o)
+        self.assertNotIn('debugContext', o)
+        self.assertEqual(o['client']['rawUserAgent'], 'Mozilla/5.0')
+        self.assertEqual(o['client']['ipAddress'], '')
+        self.assertEqual(sorted(o['actor']), ['alternateId', 'displayName', 'id', 'type'])
     def test_identifiant_unknown_remplace_par_le_nom(self):
         e = {'target': [{'type': 'PublicClientAppEntity', 'alternateId': 'unknown', 'displayName': 'wazuh-okta-logs'},
                         {'type': 'ROLE', 'alternateId': 'unknown', 'displayName': 'Read-only Admin'}]}

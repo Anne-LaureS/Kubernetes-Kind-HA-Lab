@@ -937,6 +937,12 @@ Wazuh lit comme un journal (`localfile`, format `json`).
   relu, rien n'est perdu.
 - **Pannes :** une panne (jeton refusé, Okta injoignable) produit une alerte, rappelée toutes les
   heures tant qu'elle dure.
+- **Champs transmis :** un sous-ensemble fixe de l'évènement, tous textuels (type, message, résultat, acteur, IP,
+  navigateur, lieu, cibles). L'évènement brut ne convient pas : selon son type, un même champ y est tantôt un objet,
+  tantôt une valeur (`device`, `client.userAgent`…). L'indexer fige le type au premier document reçu, puis rejette
+  les autres. Au premier déploiement, **414 alertes réelles ont été refusées** : produites par le manager, jamais
+  visibles dans le dashboard, alors que les évènements de test passaient. Le journal collecté a été réinjecté sous
+  sa forme réduite : 0 refus depuis. L'évènement complet reste consultable dans Okta, par son `uuid`.
 
 ```bash
 scripts/deploy-okta-system-log.sh cle                      # clé : privée dans le Secret, publique (JWK) affichée
@@ -958,6 +964,7 @@ scripts/deploy-okta-system-log.sh config <organisation>.okta.com <client_id>
 | 100309 | 8 | clé ou secret d'application créé, activé, supprimé (T1098.001) |
 | 100310 | **10** | secret client affiché dans la console : il a pu être copié (T1552) |
 | 100312 | **12** | jeton de rafraîchissement réutilisé après rotation : jeton possiblement volé (T1550.001) |
+| 100313 | **10** | utilisateur supprimé : irréversible, un départ doit seulement désactiver (T1531) |
 | 100311 | **10** | collecteur en échec : plus aucun évènement Okta n'arrive |
 
 **Sur le journal réel du lab** (23 au 29/11/2026, 2 691 évènements), les règles font ressortir :
@@ -969,13 +976,30 @@ scripts/deploy-okta-system-log.sh config <organisation>.okta.com <client_id>
 | Secret client de `wazuh-lab-oauth2-proxy` **affiché 8 fois** le 28/11, pendant la mise au point du SSO de Wazuh | 100310 |
 | Chaque application de service reçoit d'abord un secret client, affiché puis supprimé au passage à la clé publique : la trace montre qu'aucun secret n'est resté actif | 100309, 100310 |
 | **Jeton de rafraîchissement réutilisé** le 28/11 à 13 h 41 : Okta a révoqué la chaîne de jetons | 100312 |
+| **Un utilisateur supprimé** le 30/11 par `iam-jml-provisioning`, pendant sa mise au point : le rôle personnalisé
+comprenait la suppression. Corrigé dans Okta ; la règle 100313 a été écrite à partir de cet évènement | 100313 |
+
+Dans le dashboard Wazuh (Threat Hunting), les alertes réelles de niveau 8 à 12 avec l'heure de l'évènement chez
+Okta (`data.okta.published`). Les colonnes sont choisies : ni adresse, ni IP, ni lieu.
+
+<p align="center">
+  <img src="screenshots/wazuh-alertes-okta.png" width="90%" alt="Dashboard Wazuh : alertes Okta réelles, dont utilisateur supprimé (100313), rôle accordé (100304), autorisation d'API (100308), clés d'application (100309), secret client affiché (100310)" />
+</p>
+
+La synchronisation JML vue par le SIEM : chaque action de l'application de service `iam-jml-provisioning`,
+création, activation, groupes, désactivation, jusqu'à la suppression levée en alerte de niveau 10.
+
+<p align="center">
+  <img src="screenshots/wazuh-synchro-jml-okta.png" width="90%" alt="Dashboard Wazuh : actions de iam-jml-provisioning (création, groupes, désactivation) et suppression d'utilisateur en alerte 100313" />
+</p>
 
 Les 4 règles 100308, 100309, 100310 et 100312 ont été écrites après ce premier relevé, à partir de
 ce qu'il montrait. Leurs évènements réels ont été rejoués : 36 évènements, 36 alertes.
 
 **Tests** (`scripts/test-wazuh-rules.sh`) :
-- 33 cas d'injection, dont 19 Okta, et 11 tests du collecteur sans réseau : assertion signée et
-  vérifiée, `jti` unique, en-têtes `Link` multiples, vérification TLS, une alerte par panne ;
+- 34 cas d'injection, dont 20 Okta, et 13 tests du collecteur sans réseau : assertion signée et
+  vérifiée, `jti` unique, en-têtes `Link` multiples, vérification TLS, une alerte par panne, types stables
+  pour l'indexer ;
 - chaque alerte est rattachée à son évènement par son identifiant, parce que le vrai journal Okta
   arrive en même temps sur le manager.
 
