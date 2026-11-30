@@ -979,6 +979,18 @@ scripts/deploy-okta-system-log.sh config <organisation>.okta.com <client_id>
 | **Un utilisateur supprimé** le 30/11 par `iam-jml-provisioning`, pendant sa mise au point : le rôle personnalisé
 comprenait la suppression. Corrigé dans Okta ; la règle 100313 a été écrite à partir de cet évènement | 100313 |
 
+**Retrouver ces alertes dans le dashboard :**
+
+1. Ouvrir `https://wazuh.localhost` : oauth2-proxy redirige vers la connexion Okta (MFA), puis vers le dashboard.
+2. **Threat Hunting > Events**, période « Last 7 days ».
+3. Filtre DQL des alertes Okta de niveau 8 et plus (règles 100303 à 100313) :
+   ```
+   rule.id:(100303 or 100304 or 100308 or 100309 or 100310 or 100312 or 100313)
+   ```
+   Synchronisation JML vue par le SIEM : `data.okta.actor.displayName:"iam-jml-provisioning"`.
+4. Colonnes à afficher (champ > **Add**) : `data.okta.published` (heure réelle chez Okta), `rule.id`,
+   `rule.level`, `data.okta.eventType`, `data.okta_targets`. Sans colonne choisie, le document entier
+   s'affiche, avec l'adresse, l'IP et la ville de la personne qui a agi : ne pas publier de capture dans cet état.
 Dans le dashboard Wazuh (Threat Hunting), les alertes réelles de niveau 8 à 12 avec l'heure de l'évènement chez
 Okta (`data.okta.published`). Les colonnes sont choisies : ni adresse, ni IP, ni lieu.
 
