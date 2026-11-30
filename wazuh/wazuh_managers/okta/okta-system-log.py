@@ -6,7 +6,7 @@ Collecteur du journal système Okta (System Log API) pour Wazuh.
 Lancé chaque minute dans le manager Wazuh (master) par le module « command » (master.conf). Il lit
 les évènements Okta parus depuis le dernier passage et les ajoute, un objet JSON par ligne, à
 /var/ossec/logs/okta/okta-system-log.json, que Wazuh lit comme un journal JSON (localfile) ; les
-règles 100300 à 100312 (local_rules.xml) les analysent.
+règles 100300 à 100313 (local_rules.xml) les analysent.
 
 Authentification : application de service OAuth 2.0 dédiée (« wazuh-okta-logs »), autorisation
 okta.logs.read seulement, client_credentials avec private_key_jwt (assertion RS256 signée par une
@@ -120,9 +120,45 @@ def targets(event):
     return ' | '.join(out)
 
 
+def text(value):
+    """Valeur toujours textuelle : l'indexer fixe le type d'un champ au premier document reçu."""
+    return '' if value is None else str(value)
+
+
+def curate(event):
+    """Sous-ensemble fixe de l'évènement Okta, aux types stables.
+
+    L'évènement brut ne convient pas à l'indexer : selon le type d'évènement, un même champ y est tantôt
+    un objet, tantôt une valeur (device, actor.detailEntry, client.userAgent…). L'indexer fixe le type au
+    premier document reçu et rejette ensuite les autres (mapper_parsing_exception) : les alertes existaient
+    dans le manager mais n'arrivaient jamais au dashboard. On ne garde que les champs utiles aux règles et
+    à l'enquête, tous textuels. L'évènement complet reste lisible dans Okta, par son uuid.
+    """
+    actor = event.get('actor') or {}
+    client = event.get('client') or {}
+    outcome = event.get('outcome') or {}
+    geo = client.get('geographicalContext') or {}
+    agent = client.get('userAgent') or {}
+    return {
+        'uuid': text(event.get('uuid')),
+        'published': text(event.get('published')),
+        'eventType': text(event.get('eventType')),
+        'displayMessage': text(event.get('displayMessage')),
+        'severity': text(event.get('severity')),
+        'actor': {k: text(actor.get(k)) for k in ('id', 'type', 'alternateId', 'displayName')},
+        'client': {
+            'ipAddress': text(client.get('ipAddress')),
+            'rawUserAgent': text(agent.get('rawUserAgent') if isinstance(agent, dict) else agent),
+            'city': text(geo.get('city') if isinstance(geo, dict) else ''),
+            'country': text(geo.get('country') if isinstance(geo, dict) else ''),
+        },
+        'outcome': {'result': text(outcome.get('result')), 'reason': text(outcome.get('reason'))},
+    }
+
+
 def wrap(event):
-    """Ligne écrite pour Wazuh : l'évènement Okta intact sous « okta », plus deux champs à plat."""
-    return {'integration': 'okta', 'okta_targets': targets(event), 'okta': event}
+    """Ligne écrite pour Wazuh : l'évènement Okta réduit sous « okta », ses cibles à plat."""
+    return {'integration': 'okta', 'okta_targets': targets(event), 'okta': curate(event)}
 
 
 def load_state():
