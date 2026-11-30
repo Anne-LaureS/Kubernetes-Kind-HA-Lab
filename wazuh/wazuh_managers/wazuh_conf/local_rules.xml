@@ -244,6 +244,17 @@
     <options>no_full_log</options>
     <group>okta_token_reuse,</group>
   </rule>
+  <!-- Utilisateur supprimé : irréversible, contrairement à une désactivation (un départ désactive). -->
+  <rule id="100313" level="10">
+    <if_sid>100300</if_sid>
+    <field name="okta.eventType">^user.lifecycle.delete.initiated$</field>
+    <description>Okta : utilisateur supprimé ($(okta_targets)) par $(okta.actor.displayName) : irréversible, un départ doit seulement désactiver</description>
+    <mitre>
+      <id>T1531</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>okta_user_deleted,</group>
+  </rule>
   <!-- Collecteur en échec (jeton refusé, Okta injoignable) : le journal n'arrive plus. -->
   <rule id="100311" level="10">
     <decoded_as>json</decoded_as>
