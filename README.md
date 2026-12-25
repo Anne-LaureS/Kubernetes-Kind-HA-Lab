@@ -1077,10 +1077,23 @@ docker system prune -af
 
 # 🟣 15. Lab Purple Team : WAF + Zero Trust + Segmentation/Détection (en cours)
 
-> ⚠️ **Travail en cours.** Les manifests, règles et scripts ci-dessous sont écrits et vérifiables
-> isolément (`scripts/test-wazuh-rules.sh`), mais l'infrastructure réseau (VMware, pfSense) n'est
-> pas encore montée — ce qui suit sert de plan d'exécution et de référence, pas d'un lab déjà
-> fonctionnel de bout en bout.
+> ⚠️ **Travail en cours.** La chaîne réseau (pfSense, Squid, Suricata, Okta, WAF, Juice Shop) est
+> montée sur VMware et validée de bout en bout sur la VM cible. Il reste à raccorder les alertes
+> WAF et Suricata au SIEM Wazuh (section « Étapes manuelles restantes ») et à mener les attaques de
+> vérification finales depuis Kali_PURPLE.
+
+### 🔹 Validé
+
+- **Proxy sortant filtré (Squid)** : la VM cible ne sort que vers Docker Hub, Quay et Okta ; tout
+  le reste est bloqué (`403 ERR_ACCESS_DENIED`).
+- **WAF (ModSecurity/OWASP CRS)** : une tentative d'injection SQL est bloquée (`403`, règle
+  `949110`, score d'anomalie dépassé) et journalisée dans l'audit log.
+- **Zero Trust Okta** : accès à Juice Shop refusé sans authentification, redirection `302` vers
+  Okta, session valide après connexion.
+
+<p align="center">
+  <img src="screenshots/purple-lab-juice-shop.png" width="90%" alt="Juice Shop accessible après authentification Okta, derrière oauth2-proxy et le WAF" />
+</p>
 
 Évolution du lab combinant quatre axes de sécurité réseau autour d'une boucle complète
 *attaque → détection → correction* :
@@ -1157,22 +1170,23 @@ pour le collecteur Okta (414 alertes rejetées au premier essai, section 12), un
 décodeur/forwarder est à prévoir une fois les premières alertes réelles observées dans le
 dashboard.
 
-### 🔹 Étapes manuelles restantes (VMware / pfSense / Okta)
+### 🔹 Étapes manuelles restantes
 
-1. Créer un nouveau VMnet (DMZ) dans l'éditeur VMware.
-2. Créer la VM **pfSense** (2 cartes réseau : WAN sur `192.168.182.0/24`, LAN sur le VMnet DMZ),
-   installer les paquets **Suricata** (IDS sur WAN, export syslog vers le manager Wazuh) et
-   **Squid** (proxy sortant filtré : Docker Hub + domaines Okta uniquement pour la VM cible).
-3. Créer la **VM cible** (Debian/Ubuntu, Docker), sur le VMnet DMZ uniquement.
-4. Exposer le manager Wazuh sur le VMnet DMZ (`kubectl -n wazuh port-forward --address <IP-hôte-
-   DMZ> svc/wazuh 514:514/udp` + règle de pare-feu Windows scopée à pfSense) — même schéma que
-   « Raccorder DC1 » en section 12.
-5. Créer une nouvelle Application Integration Okta (même tenant que Wazuh), puis renseigner
-   `purple-lab/.env`.
-6. `./purple-lab/deploy-purple-lab.sh` sur la VM cible.
-7. Depuis Kali_PURPLE : attaques de vérification (SQLi/XSS basiques), confirmer le blocage
-   ModSecurity (403 + alerte 1004xx) et la détection réseau Suricata (alerte 1005xx) dans le
-   dashboard Wazuh.
+1. ~~Créer un nouveau VMnet (DMZ) dans l'éditeur VMware.~~ Fait : `VMnet2`, `192.168.50.0/24`.
+2. ~~Créer la VM pfSense, installer Suricata et Squid.~~ Fait : WAN sur `192.168.182.0/24`
+   (Kali_PURPLE), LAN sur le VMnet DMZ ; Suricata actif sur WAN (règles Emerging Threats Open) ;
+   Squid restreint la sortie de la VM cible à Docker Hub, Quay et Okta.
+3. ~~Créer la VM cible, sur le VMnet DMZ uniquement.~~ Fait : **U-Bunt-Yuh**, Docker installé.
+4. ~~Créer une Application Integration Okta, renseigner `purple-lab/.env`.~~ Fait.
+5. ~~`./purple-lab/deploy-purple-lab.sh` sur la VM cible.~~ Fait : `juice-shop`, `waf`,
+   `oauth2-proxy`, `modsec-forwarder` tournent, chaîne testée de bout en bout.
+6. **Restant :** exposer le manager Wazuh sur le VMnet DMZ pour recevoir les alertes Suricata
+   (syslog/UDP) et le journal réduit du forwarder WAF — `kubectl port-forward` ne gère que le TCP,
+   et le réseau WSL n'est pas routé vers le VMnet DMZ ; schéma de transport encore à arrêter (voir
+   l'avertissement plus haut sur le format non validé).
+7. **Restant :** depuis Kali_PURPLE, attaques de vérification (SQLi/XSS, scan automatisé),
+   confirmer dans le dashboard Wazuh le blocage ModSecurity (alerte `1004xx`) et la détection
+   réseau Suricata (alerte `1005xx`).
 
 ---
 
