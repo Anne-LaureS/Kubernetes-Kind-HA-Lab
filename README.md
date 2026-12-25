@@ -247,7 +247,7 @@ Kubernetes-Kind-HA-Lab/
 │   ├── okta-deploy.png
 │   ├── okta-redirect-uris.png
 │   ├── purple-lab-juice-shop.png
-│   ├── purple-lab-waf-container.png
+│   ├── purple-lab-waf-okta-app.png
 │   ├── pfsense-logo.png
 │   ├── waf-icon.png
 │   └── pfsense-gateway-opt1.png
@@ -1112,12 +1112,12 @@ docker system prune -af
   (`403 ERR_ACCESS_DENIED`).
 - <img src="screenshots/waf-icon.png" width="16" alt="" /> **WAF (ModSecurity/OWASP CRS)** : une
   tentative d'injection SQL est bloquée (`403`, règle `949110`, score d'anomalie dépassé) et
-  journalisée dans l'audit log — conteneur `waf` actif :
-  <p align="center">
-    <img src="screenshots/purple-lab-waf-container.png" width="40%" alt="Conteneur purple-lab-waf actif (Docker Desktop)" />
-  </p>
+  journalisée dans l'audit log.
 - **Zero Trust Okta** : accès à Juice Shop refusé sans authentification, redirection `302` vers
   Okta, session valide après connexion.
+  <p align="center">
+    <img src="screenshots/purple-lab-waf-okta-app.png" width="40%" alt="Application Okta purple-lab-waf, active" />
+  </p>
 
 <p align="center">
   <img src="screenshots/purple-lab-juice-shop.png" width="90%" alt="Juice Shop accessible après authentification Okta, derrière oauth2-proxy et le WAF" />
