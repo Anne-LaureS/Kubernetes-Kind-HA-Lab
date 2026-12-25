@@ -1114,7 +1114,7 @@ docker system prune -af
   <img src="screenshots/purple-lab-juice-shop.png" width="90%" alt="Juice Shop accessible après authentification Okta, derrière oauth2-proxy et le WAF" />
 </p>
 
-Évolution du lab combinant quatre axes de sécurité réseau autour d'une boucle complète
+Ce lab combine quatre axes de sécurité réseau autour d'une boucle complète
 *attaque → détection → correction* :
 
 1. **WAF** (reverse-proxy + ModSecurity/OWASP CRS) devant [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/).
