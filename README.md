@@ -1183,12 +1183,34 @@ pour le collecteur Okta (414 alertes rejetées au premier essai, section 12), un
 décodeur/forwarder est à prévoir une fois les premières alertes réelles observées dans le
 dashboard.
 
+### 🔹 Transport des alertes Suricata (syslog/UDP)
+
+Contrairement à DC1 (TCP, `kubectl port-forward`), le syslog UDP de pfSense est exposé via une
+entrée `extraPortMappings` statique dans `kind-config.yaml` (port hôte `514` sur `0.0.0.0` vers le
+`nodePort` `30514` du Service `wazuh`), car `kubectl port-forward` ne gère pas l'UDP. Contrairement à
+DC1, cette correspondance ne peut pas être ajoutée après coup : toute modification de
+`kind-config.yaml` demande de recréer entièrement le cluster (`kind delete cluster` puis
+`kind create cluster --config kind-config.yaml`, ou `scripts/bootstrap-cluster.sh`).
+
+Chaîne validée de bout en bout (paquet de test envoyé depuis WSL, reçu par `wazuh-remoted` puis
+rejeté comme attendu car hors de l'`allowed-ips` configurée) :
+
+```
+pfSense (192.168.50.1) → hôte Windows:514/UDP → kind-control-plane:30514 → Service wazuh → wazuh-manager-master-0:514
+```
+
+Comme pour DC1, restreindre l'exposition via une règle de pare-feu Windows scopée à l'IP LAN de
+pfSense (PowerShell administrateur) :
+
+```powershell
+New-NetFirewallRule -DisplayName 'Wazuh - syslog pfSense (lab purple team)' -Direction Inbound `
+  -Protocol UDP -LocalPort 514 -RemoteAddress 192.168.50.1 -Action Allow -Profile Any
+```
+
 ### 🔹 Étapes manuelles restantes
 
-1. Exposer le manager Wazuh sur le VMnet DMZ pour recevoir les alertes Suricata (syslog/UDP) et le
-   journal réduit du forwarder WAF : `kubectl port-forward` ne gère que le TCP, et le réseau WSL
-   n'est pas routé vers le VMnet DMZ ; schéma de transport encore à arrêter (voir l'avertissement
-   plus haut sur le format non validé).
+1. Une fois le VMnet DMZ et pfSense en place, pointer l'export syslog de Suricata vers l'IP du
+   VMnet DMZ côté hôte Windows, port `514/UDP` (voir ci-dessus).
 2. Depuis Kali_PURPLE, attaques de vérification (SQLi/XSS, scan automatisé), confirmer dans le
    dashboard Wazuh le blocage ModSecurity (alerte `1004xx`) et la détection réseau Suricata
    (alerte `1005xx`).
