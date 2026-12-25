@@ -248,6 +248,7 @@ Kubernetes-Kind-HA-Lab/
 │   ├── okta-redirect-uris.png
 │   ├── purple-lab-juice-shop.png
 │   ├── purple-lab-waf-okta-app.png
+│   ├── purple-lab-waf-alert-100401.png
 │   ├── pfsense-logo.png
 │   ├── waf-icon.png
 │   └── pfsense-gateway-opt1.png
@@ -1219,6 +1220,10 @@ Chaîne WAF validée de bout en bout sur un déploiement réel : les requêtes m
 depuis Kali_PURPLE sont bloquées par ModSecurity, réduites par `modsec-forwarder.py`
 (`forwarder-output/modsec-events.json`), lues par l'agent Wazuh de la VM cible et déclenchent bien
 la règle `100401` dans le dashboard (Threat Hunting, `rule.id:100401`).
+
+<p align="center">
+  <img src="screenshots/purple-lab-waf-alert-100401.png" width="90%" alt="Dashboard Wazuh, Threat Hunting, filtre rule.id:100401 : 678 alertes WAF pour l'agent purple-lab-ubunt-yuh" />
+</p>
 
 ⚠️ Le format exact des alertes Suricata relayées par pfSense n'est en revanche **pas encore validé
 sur un déploiement réel** — comme pour le collecteur Okta (414 alertes rejetées au premier essai,
