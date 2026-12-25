@@ -1113,7 +1113,7 @@ docker system prune -af
 ### 🔹 Architecture cible
 
 ```mermaid
-%%{init: {"flowchart":{"wrappingWidth":120}}}%%
+%%{init: {"flowchart":{"wrappingWidth":120}, "themeVariables":{"fontSize":"12px"}}}%%
 flowchart TB
   K["🐉 Kali_PURPLE<br/>192.168.182.50"]:::risk
   P["🧱 pfSense<br/>Suricata + Squid"]:::pam
