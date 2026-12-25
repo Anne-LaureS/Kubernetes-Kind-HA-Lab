@@ -49,6 +49,13 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      # Le réseau WAN de pfSense (côté Kali) ne simule que l'attaquant, il n'a pas de sortie Internet
+      # réelle : seul Squid, qui fait sa propre résolution DNS, donne un accès sortant. Sans ce
+      # réglage, l'échange du code OIDC avec Okta échoue en DNS (timeout sur le résolveur Docker).
+      HTTP_PROXY: "http://192.168.50.1:3128"
+      HTTPS_PROXY: "http://192.168.50.1:3128"
+      NO_PROXY: "waf,juice-shop,localhost,127.0.0.1"
     command:
       - --provider=oidc
       - --oidc-issuer-url=${OIDC_ISSUER_URL}

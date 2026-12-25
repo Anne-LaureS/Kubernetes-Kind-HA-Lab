@@ -1158,6 +1158,18 @@ la cible :
   celle-ci en plage `80-443` : pfSense traduirait alors chaque port de la plage un par un à partir du
   premier port de redirection (`443` deviendrait `806`, pas `443`).
 
+**Sortie Internet réelle pour pfSense (Squid, résolution DNS, Okta)** : le VMnet du WAN côté
+Kali_PURPLE est volontairement en mode "Hôte uniquement" dans VMware (il ne simule qu'un attaquant,
+pas une vraie connexion Internet), donc il ne peut pas servir de sortie pour Squid. pfSense reçoit
+une interface réseau supplémentaire dédiée à cette sortie, sur un VMnet déjà en mode NAT (celui de
+DC1, aucune IP existante à changer) :
+
+- VMware, VM pfSense-DMZ → Settings → **Add** → Network Adapter → Custom → le VMnet déjà en NAT
+- pfSense, console → **1) Assign Interfaces** → assigner la nouvelle carte (ex. `em2`)
+- Interfaces → **OPT1** : Enable, IPv4 Configuration Type **DHCP**, Save, Apply Changes
+- System → Routing → Gateways : un gateway dynamique pour OPT1 est créé automatiquement et devient la
+  gateway par défaut (repérable par l'icône de globe à côté de son nom dans la liste)
+
 ### 🔹 Fichiers du lab
 
 ```
