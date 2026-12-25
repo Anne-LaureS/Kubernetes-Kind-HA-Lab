@@ -1132,7 +1132,7 @@ Ce lab combine quatre axes de sécurité réseau autour d'une boucle complète
 3. **Zero Trust Okta** (`oauth2-proxy`) devant l'application, même tenant Okta que pour Wazuh
    (section 10), nouvelle Application Integration dédiée.
 4. **Segmentation + détection** : pfSense en coupure (DMZ), Suricata en IDS, alertes remontées au
-   même SIEM Wazuh (section 12) que l'annuaire (DC1) et le journal système Okta.
+   SIEM Wazuh du lab (section 12).
 
 ### 🔹 Architecture cible
 
@@ -1172,8 +1172,8 @@ la cible :
 **Sortie Internet réelle pour pfSense (Squid, résolution DNS, Okta)** : le VMnet du WAN côté
 Kali_PURPLE est volontairement en mode "Hôte uniquement" dans VMware (il ne simule qu'un attaquant,
 pas une vraie connexion Internet), donc il ne peut pas servir de sortie pour Squid. pfSense reçoit
-une interface réseau supplémentaire dédiée à cette sortie, sur un VMnet déjà en mode NAT (celui de
-DC1, aucune IP existante à changer) :
+une interface réseau supplémentaire dédiée à cette sortie, sur un VMnet déjà en mode NAT (aucune IP
+existante à changer) :
 
 - VMware, VM pfSense-DMZ → Settings → **Add** → Network Adapter → Custom → le VMnet déjà en NAT
 - pfSense, console → **1) Assign Interfaces** → assigner la nouvelle carte (ex. `em2`)
@@ -1228,12 +1228,11 @@ observées dans le dashboard.
 
 ### 🔹 Transport des alertes Suricata (syslog/UDP)
 
-Contrairement à DC1 (TCP, `kubectl port-forward`), le syslog UDP de pfSense est exposé via une
-entrée `extraPortMappings` statique dans `kind-config.yaml` (port hôte `514` sur `0.0.0.0` vers le
-`nodePort` `30514` du Service `wazuh`), car `kubectl port-forward` ne gère pas l'UDP. Contrairement à
-DC1, cette correspondance ne peut pas être ajoutée après coup : toute modification de
-`kind-config.yaml` demande de recréer entièrement le cluster (`kind delete cluster` puis
-`kind create cluster --config kind-config.yaml`, ou `scripts/bootstrap-cluster.sh`).
+`kubectl port-forward` ne gère pas l'UDP : le syslog UDP de pfSense est donc exposé via une entrée
+`extraPortMappings` statique dans `kind-config.yaml` (port hôte `514` sur `0.0.0.0` vers le
+`nodePort` `30514` du Service `wazuh`). Cette correspondance ne peut pas être ajoutée après coup :
+toute modification de `kind-config.yaml` demande de recréer entièrement le cluster (`kind delete
+cluster` puis `kind create cluster --config kind-config.yaml`, ou `scripts/bootstrap-cluster.sh`).
 
 Chaîne validée de bout en bout (paquet de test envoyé depuis WSL, reçu par `wazuh-remoted` puis
 rejeté comme attendu car hors de l'`allowed-ips` configurée) :
@@ -1242,8 +1241,8 @@ rejeté comme attendu car hors de l'`allowed-ips` configurée) :
 pfSense (192.168.50.1) → hôte Windows:514/UDP → kind-control-plane:30514 → Service wazuh → wazuh-manager-master-0:514
 ```
 
-Comme pour DC1, restreindre l'exposition via une règle de pare-feu Windows scopée à l'IP LAN de
-pfSense (PowerShell administrateur) :
+Restreindre l'exposition via une règle de pare-feu Windows scopée à l'IP LAN de pfSense (PowerShell
+administrateur) :
 
 ```powershell
 New-NetFirewallRule -DisplayName 'Wazuh - syslog pfSense (lab purple team)' -Direction Inbound `
@@ -1252,9 +1251,9 @@ New-NetFirewallRule -DisplayName 'Wazuh - syslog pfSense (lab purple team)' -Dir
 
 ### 🔹 Étapes manuelles restantes
 
-1. Installer et enregistrer l'agent Wazuh sur la VM cible (même schéma que DC1, section 12), avec un
-   `localfile` sur `purple-lab/forwarder-output/modsec-events.json`, pour que les alertes WAF
-   (`1004xx`) remontent au dashboard.
+1. Installer et enregistrer l'agent Wazuh sur la VM cible, avec un `localfile` sur
+   `purple-lab/forwarder-output/modsec-events.json`, pour que les alertes WAF (`1004xx`) remontent
+   au dashboard.
 2. Pointer l'export syslog de Suricata vers l'IP du VMnet DMZ côté hôte Windows, port `514/UDP`
    (voir ci-dessus), pour que les alertes réseau (`1005xx`) remontent au dashboard.
 3. Confirmer dans le dashboard Wazuh la réception des alertes `1004xx` et `1005xx`.
