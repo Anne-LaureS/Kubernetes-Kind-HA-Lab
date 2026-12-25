@@ -247,6 +247,9 @@ Kubernetes-Kind-HA-Lab/
 │   ├── okta-deploy.png
 │   ├── okta-redirect-uris.png
 │   ├── purple-lab-juice-shop.png
+│   ├── purple-lab-waf-container.png
+│   ├── pfsense-logo.png
+│   ├── waf-icon.png
 │   └── pfsense-gateway-opt1.png
 └── README.md
 ```
@@ -1113,6 +1116,11 @@ docker system prune -af
 
 <p align="center">
   <img src="screenshots/purple-lab-juice-shop.png" width="90%" alt="Juice Shop accessible après authentification Okta, derrière oauth2-proxy et le WAF" />
+</p>
+<p align="center">
+  <img src="screenshots/purple-lab-waf-container.png" width="40%" alt="Conteneur purple-lab-waf actif (Docker Desktop)" />
+  <img src="screenshots/pfsense-logo.png" height="40" alt="pfSense" />
+  <img src="screenshots/waf-icon.png" width="60" alt="WAF" />
 </p>
 
 Ce lab combine quatre axes de sécurité réseau autour d'une boucle complète
