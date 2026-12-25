@@ -1008,8 +1008,7 @@ scripts/deploy-okta-system-log.sh config <organisation>.okta.com <client_id>
 | Secret client de `wazuh-lab-oauth2-proxy` **affiché 8 fois** le 28/11, pendant la mise au point du SSO de Wazuh | 100310 |
 | Chaque application de service reçoit d'abord un secret client, affiché puis supprimé au passage à la clé publique : la trace montre qu'aucun secret n'est resté actif | 100309, 100310 |
 | **Jeton de rafraîchissement réutilisé** le 28/11 à 13 h 41 : Okta a révoqué la chaîne de jetons | 100312 |
-| **Un utilisateur supprimé** le 30/11 par `iam-jml-provisioning`, pendant sa mise au point : le rôle personnalisé
-comprenait la suppression. Corrigé dans Okta ; la règle 100313 a été écrite à partir de cet évènement | 100313 |
+| **Un utilisateur supprimé** le 30/11 par `iam-jml-provisioning`, pendant sa mise au point : le rôle personnalisé comprenait la suppression. Corrigé dans Okta ; la règle 100313 a été écrite à partir de cet évènement | 100313 |
 
 **Retrouver ces alertes dans le dashboard :**
 
