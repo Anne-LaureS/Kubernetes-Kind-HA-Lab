@@ -1170,6 +1170,10 @@ DC1, aucune IP existante à changer) :
 - System → Routing → Gateways : un gateway dynamique pour OPT1 est créé automatiquement et devient la
   gateway par défaut (repérable par l'icône de globe à côté de son nom dans la liste)
 
+<p align="center">
+  <img src="screenshots/pfsense-gateway-opt1.png" width="80%" alt="pfSense System > Routing > Gateways : OPT1_DHCP marqué comme gateway par défaut (icône de globe)" />
+</p>
+
 ### 🔹 Fichiers du lab
 
 ```
