@@ -1096,9 +1096,10 @@ docker system prune -af
 # 🟣 15. Lab Purple Team : WAF + Zero Trust + Segmentation/Détection (en cours)
 
 > ⚠️ **Travail en cours.** La chaîne réseau (pfSense, Squid, Suricata, Okta, WAF, Juice Shop) est
-> montée sur VMware et validée de bout en bout sur la VM cible. Il reste à raccorder les alertes
-> WAF et Suricata au SIEM Wazuh (section « Étapes manuelles restantes ») et à mener les attaques de
-> vérification finales depuis Kali_PURPLE.
+> montée sur VMware et validée de bout en bout sur la VM cible. Les attaques de vérification depuis
+> Kali_PURPLE (SQLi, XSS) sont bien bloquées par le WAF. Il reste à installer l'agent Wazuh sur la VM
+> cible pour raccorder ces alertes WAF (et celles de Suricata) au SIEM (section « Étapes manuelles
+> restantes »).
 
 ### 🔹 Validé
 
