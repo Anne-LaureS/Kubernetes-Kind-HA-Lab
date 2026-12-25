@@ -760,14 +760,17 @@ Via l'Ingress (`https://wazuh.localhost`, section 10), une connexion Okta est ex
 ### 🔹 Limitation connue : statut "Offline" sur la page Server APIs
 
 Le badge de statut peut afficher **Offline** dans l'onglet *Server APIs* du dashboard alors que
-l'API du manager répond correctement. Cause : sous une pile réseau virtualisée chargée (WSL2 +
-Docker Desktop + KinD), le premier appel du dashboard vers l'API du manager (port `55000`) subit
-occasionnellement des ré-essais TLS avant d'aboutir, ce qui peut prendre 20 à 30 secondes — largement
-au-delà du délai que l'interface attend avant d'afficher Offline (~8 s). L'appel finit par réussir
-côté backend (confirmé dans `kubectl -n wazuh logs deploy/wazuh-dashboard`, requêtes `check-api` en
-`200` après ce délai) ; ce n'est donc pas un défaut de configuration ni un problème de credentials,
-juste un décalage de timeout côté interface sous ces contraintes réseau. Sans impact sur les données
-déjà indexées (alertes, FIM, etc.), uniquement sur ce badge de statut.
+l'API du manager répond correctement, surtout juste après un déploiement ou une reconstruction
+complète du cluster (indexer, managers, Prometheus et Metricbeat démarrent tous à froid en même
+temps). Cause : sous une pile réseau virtualisée chargée (WSL2, Docker Desktop, KinD), le premier
+appel du dashboard vers l'API du manager (port `55000`) subit occasionnellement des ré-essais TLS
+avant d'aboutir, ce qui peut prendre jusqu'à 1 à 2 minutes dans ce cas, largement au-delà du délai
+que l'interface attend avant d'afficher Offline (~8 s). L'appel finit par réussir côté backend
+(confirmé dans `kubectl -n wazuh logs deploy/wazuh-dashboard`, requêtes `check-api` en `200` après ce
+délai) ; ce n'est donc pas un défaut de configuration ni un problème de credentials, juste un
+décalage de timeout côté interface sous ces contraintes réseau. Sans impact sur les données déjà
+indexées (alertes, FIM, etc.), uniquement sur ce badge de statut : patienter puis cliquer sur *Check
+connection* fait repasser le badge à Online.
 
 ### 🔹 Agent Windows sur le contrôleur de domaine : alerte « RDP hors bastion »
 
