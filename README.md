@@ -194,7 +194,8 @@ Kubernetes-Kind-HA-Lab/
 │   └── test-wazuh-rules.sh       (tests des règles locales et du collecteur)
 ├── .github/
 │   └── workflows/
-│       └── grafana-deploy.yml
+│       ├── grafana-deploy.yml
+│       └── wazuh-tests.yml
 ├── monitoring/
 │   ├── elasticsearch.yaml
 │   ├── elasticsearch-datasource.yaml
@@ -1205,11 +1206,17 @@ Côté Wazuh (`wazuh/wazuh_managers/wazuh_conf/`) :
 | 100501 | 8 | alerte Suricata priorité moyenne |
 | 100502 | **12** | alerte Suricata priorité haute (T1190) |
 
-⚠️ Le format exact des alertes Suricata relayées par pfSense (et du journal d'audit ModSecurity de
-l'image `owasp/modsecurity-crs:nginx`) n'est **pas encore validé sur un déploiement réel** — comme
-pour le collecteur Okta (414 alertes rejetées au premier essai, section 12), un ajustement du
-décodeur/forwarder est à prévoir une fois les premières alertes réelles observées dans le
-dashboard.
+Le journal d'audit ModSecurity réduit par `modsec-forwarder.py` a été validé sur un déploiement
+réel : les requêtes malveillantes envoyées depuis Kali_PURPLE produisent bien les champs attendus
+(`client_ip`, `uri`, `rule_id`, `severity`, `action`) dans `forwarder-output/modsec-events.json`.
+Reste à vérifier, une fois l'agent Wazuh installé sur la VM cible (section « Étapes manuelles
+restantes »), que le décodeur/les règles `1004xx` interprètent correctement ce format une fois lu
+par l'agent.
+
+⚠️ Le format exact des alertes Suricata relayées par pfSense n'est en revanche **pas encore validé
+sur un déploiement réel** — comme pour le collecteur Okta (414 alertes rejetées au premier essai,
+section 12), un ajustement du décodeur est à prévoir une fois les premières alertes réelles
+observées dans le dashboard.
 
 ### 🔹 Transport des alertes Suricata (syslog/UDP)
 
