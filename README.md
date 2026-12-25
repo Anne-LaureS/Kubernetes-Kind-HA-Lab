@@ -1113,14 +1113,14 @@ docker system prune -af
 ### 🔹 Architecture cible
 
 ```mermaid
-%%{init: {"flowchart":{"wrappingWidth":180}}}%%
+%%{init: {"flowchart":{"wrappingWidth":120}}}%%
 flowchart TB
   K["🐉 Kali_PURPLE<br/>192.168.182.50"]:::risk
   P["🧱 pfSense<br/>Suricata + Squid"]:::pam
   O["🔑 oauth2-proxy<br/>Okta OIDC"]:::okta
   W["🛡️ nginx + ModSecurity<br/>OWASP CRS"]:::k8s
   J["🎯 Juice Shop"]:::k8s
-  SIEM["☸️ Wazuh<br/>1004xx WAF · 1005xx Suricata"]:::k8s
+  SIEM["☸️ Wazuh<br/>1004xx WAF<br/>1005xx Suricata"]:::k8s
   K --> P --> O --> W --> J
   P -.-> SIEM
   W -.-> SIEM
