@@ -1,4 +1,8 @@
-# <img src="https://raw.githubusercontent.com/kubernetes/kubernetes/master/logo/logo.png" width="28" /> Kubernetes KinD HA Lab
+<p align="center">
+  <img src="assets/logo.png" width="180" alt="Logo Kubernetes KinD HA Lab" />
+</p>
+
+# Kubernetes KinD HA Lab
 
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
 ![kind](https://img.shields.io/badge/kind-3D3D3D?logo=kubernetes&logoColor=white)
