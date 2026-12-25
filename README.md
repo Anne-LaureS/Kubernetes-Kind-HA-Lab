@@ -44,12 +44,14 @@ flowchart LR
   OK["🔑 Okta<br/>SSO devant le dashboard Wazuh,<br/>journal système"]:::okta
   PAM["⏱️ DC1 du lab IAM<br/>bastion, juste-à-temps"]:::pam
   MON["☸️ Observabilité<br/>Prometheus, Grafana,<br/>Alertmanager, Elasticsearch"]:::k8s
+  PURP["🟣 Lab Purple Team<br/>WAF ModSecurity, Zero Trust Okta,<br/>pfSense, Suricata, Squid"]:::pam
   W["☸️ SIEM Wazuh<br/>règles locales testées"]:::k8s
-  V["✅ Disponibilité mesurée,<br/>et alerte sur RDP hors bastion,<br/>privilège hors JIT, jeton ou rôle Okta"]:::value
+  V["✅ Disponibilité mesurée,<br/>et alerte sur RDP hors bastion,<br/>privilège hors JIT, jeton ou rôle Okta,<br/>attaque WAF ou réseau bloquée"]:::value
   R --> APP
   APP --> MON
   OK --> W
   PAM --> W
+  PURP --> W
   MON --> V
   W --> V
   classDef risk fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
@@ -210,6 +212,13 @@ Kubernetes-Kind-HA-Lab/
 │   ├── ingress.yaml
 │   ├── ingress-services.yaml
 │   └── oauth2-proxy.yaml
+├── purple-lab/               (lab purple team : WAF, Zero Trust Okta, Squid ; voir section 15)
+│   ├── docker-compose.yml
+│   ├── .env.example
+│   ├── deploy-purple-lab.sh
+│   ├── modsec-forwarder.py
+│   ├── Dockerfile.forwarder
+│   └── certs/                (certificat TLS auto-signé, généré localement, non commité)
 ├── screenshots/
 │   ├── dashboard.png
 │   ├── alert-rule.png
