@@ -13,5 +13,13 @@ nodes:
         hostPort: 443
         listenAddress: "127.0.0.1"
         protocol: TCP
+      # Alertes Suricata (pfSense, lab purple team) : syslog UDP, nodePort fixe du Service wazuh
+      # (wazuh-master-svc.yaml). Sur 0.0.0.0 (pas 127.0.0.1) : la source est pfSense, une autre
+      # machine sur le réseau, pas la boucle locale — restreindre l'exposition via une règle de
+      # pare-feu Windows scopée à l'IP de pfSense, comme pour l'agent DC1 (section 12 du README).
+      - containerPort: 30514
+        hostPort: 514
+        listenAddress: "0.0.0.0"
+        protocol: UDP
   - role: worker
   - role: worker

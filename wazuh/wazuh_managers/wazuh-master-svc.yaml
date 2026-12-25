@@ -30,8 +30,11 @@ spec:
     - name: registration
       port: 1515
       targetPort: 1515
-    # Alertes Suricata (pfSense, lab purple team) : syslog UDP, voir master.conf
+    # Alertes Suricata (pfSense, lab purple team) : syslog UDP, voir master.conf. nodePort fixé
+    # (plutôt que laissé dynamique) : kind-config.yaml route ce port précis vers l'hôte, un
+    # changement de nodePort casserait ce mapping sans modification du fichier de config du cluster.
     - name: syslog
       port: 514
       targetPort: 514
+      nodePort: 30514
       protocol: UDP
