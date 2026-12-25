@@ -10,6 +10,10 @@
 ![Wazuh](https://img.shields.io/badge/Wazuh-3585F9?logoColor=white)
 ![Okta](https://img.shields.io/badge/Okta-007DC1?logo=okta&logoColor=white)
 ![Grafana API](https://img.shields.io/badge/Grafana_API-F46800?logo=grafana&logoColor=white)
+![OWASP Juice Shop](https://img.shields.io/badge/OWASP_Juice_Shop-1A2B3C?logo=owasp&logoColor=white)
+![pfSense](https://img.shields.io/badge/pfSense-212121?logoColor=white)
+![Suricata](https://img.shields.io/badge/Suricata-CC0000?logoColor=white)
+![Squid](https://img.shields.io/badge/Squid-00576C?logoColor=white)
 ![CI](https://github.com/Anne-LaureS/Kubernetes-Kind-HA-Lab/actions/workflows/grafana-deploy.yml/badge.svg)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
 
