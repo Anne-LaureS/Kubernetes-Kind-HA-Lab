@@ -245,7 +245,8 @@ Kubernetes-Kind-HA-Lab/
 │   ├── okta-app.png
 │   ├── okta-deploy.png
 │   ├── okta-redirect-uris.png
-│   └── purple-lab-juice-shop.png
+│   ├── purple-lab-juice-shop.png
+│   └── pfsense-gateway-opt1.png
 └── README.md
 ```
 
