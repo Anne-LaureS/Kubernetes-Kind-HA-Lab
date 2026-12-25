@@ -1237,11 +1237,12 @@ New-NetFirewallRule -DisplayName 'Wazuh - syslog pfSense (lab purple team)' -Dir
 
 ### 🔹 Étapes manuelles restantes
 
-1. Une fois le VMnet DMZ et pfSense en place, pointer l'export syslog de Suricata vers l'IP du
-   VMnet DMZ côté hôte Windows, port `514/UDP` (voir ci-dessus).
-2. Depuis Kali_PURPLE, attaques de vérification (SQLi/XSS, scan automatisé), confirmer dans le
-   dashboard Wazuh le blocage ModSecurity (alerte `1004xx`) et la détection réseau Suricata
-   (alerte `1005xx`).
+1. Installer et enregistrer l'agent Wazuh sur la VM cible (même schéma que DC1, section 12), avec un
+   `localfile` sur `purple-lab/forwarder-output/modsec-events.json`, pour que les alertes WAF
+   (`1004xx`) remontent au dashboard.
+2. Pointer l'export syslog de Suricata vers l'IP du VMnet DMZ côté hôte Windows, port `514/UDP`
+   (voir ci-dessus), pour que les alertes réseau (`1005xx`) remontent au dashboard.
+3. Confirmer dans le dashboard Wazuh la réception des alertes `1004xx` et `1005xx`.
 
 ---
 
