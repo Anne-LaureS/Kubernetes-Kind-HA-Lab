@@ -1107,20 +1107,20 @@ docker system prune -af
 
 ### 🔹 Validé
 
-- **Proxy sortant filtré (Squid)** : la VM cible ne sort que vers Docker Hub, Quay et Okta ; tout
-  le reste est bloqué (`403 ERR_ACCESS_DENIED`).
-- **WAF (ModSecurity/OWASP CRS)** : une tentative d'injection SQL est bloquée (`403`, règle
-  `949110`, score d'anomalie dépassé) et journalisée dans l'audit log.
+- <img src="screenshots/pfsense-logo.png" height="16" alt="" /> **Proxy sortant filtré (Squid sur
+  pfSense)** : la VM cible ne sort que vers Docker Hub, Quay et Okta ; tout le reste est bloqué
+  (`403 ERR_ACCESS_DENIED`).
+- <img src="screenshots/waf-icon.png" width="16" alt="" /> **WAF (ModSecurity/OWASP CRS)** : une
+  tentative d'injection SQL est bloquée (`403`, règle `949110`, score d'anomalie dépassé) et
+  journalisée dans l'audit log — conteneur `waf` actif :
+  <p align="center">
+    <img src="screenshots/purple-lab-waf-container.png" width="40%" alt="Conteneur purple-lab-waf actif (Docker Desktop)" />
+  </p>
 - **Zero Trust Okta** : accès à Juice Shop refusé sans authentification, redirection `302` vers
   Okta, session valide après connexion.
 
 <p align="center">
   <img src="screenshots/purple-lab-juice-shop.png" width="90%" alt="Juice Shop accessible après authentification Okta, derrière oauth2-proxy et le WAF" />
-</p>
-<p align="center">
-  <img src="screenshots/purple-lab-waf-container.png" width="40%" alt="Conteneur purple-lab-waf actif (Docker Desktop)" />
-  <img src="screenshots/pfsense-logo.png" height="40" alt="pfSense" />
-  <img src="screenshots/waf-icon.png" width="60" alt="WAF" />
 </p>
 
 Ce lab combine quatre axes de sécurité réseau autour d'une boucle complète
