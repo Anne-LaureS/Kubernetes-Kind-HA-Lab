@@ -38,7 +38,7 @@ Le risque traité (en rouge), ce que fait le dépôt, ce qu'il apporte. Une coul
 
 ```mermaid
 %%{init: {"flowchart":{"wrappingWidth":220}}}%%
-flowchart LR
+flowchart TB
   R["❓ Un service doit tenir<br/>la perte d'un nœud, et ce qui<br/>contourne les contrôles doit se voir"]:::risk
   APP["☸️ Cluster KinD HA<br/>1 control-plane + 2 workers,<br/>applications v1 / v2, répliques,<br/>autoscaling (HPA), Ingress"]:::k8s
   OK["🔑 Okta<br/>SSO devant le dashboard Wazuh,<br/>journal système"]:::okta
@@ -1093,7 +1093,7 @@ docker system prune -af
 
 ```mermaid
 %%{init: {"flowchart":{"wrappingWidth":220}}}%%
-flowchart LR
+flowchart TB
   K["🐉 Kali_PURPLE<br/>192.168.182.50"]:::risk
   P["🧱 pfSense<br/>Suricata + Squid"]:::pam
   O["🔑 oauth2-proxy<br/>Okta OIDC"]:::okta
