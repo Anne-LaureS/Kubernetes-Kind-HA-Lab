@@ -1147,6 +1147,16 @@ Ordre de la chaîne : `pfSense → oauth2-proxy → nginx+ModSecurity → Juice 
 Okta protège l'accès légitime ; le WAF inspecte/bloque tout le trafic, y compris les tentatives
 d'authentification elles-mêmes.
 
+**Port forward WAN → DMZ** (pfSense, *Firewall → NAT → Port Forward*) pour que Kali_PURPLE atteigne
+la cible : WAN `443 (HTTPS)` → `192.168.50.101:443 (HTTPS)`, interface WAN, protocole TCP, "Add
+associated filter rule" coché (crée la règle de pare-feu WAN correspondante).
+
+⚠️ Piège rencontré : un **port unique** des deux côtés (Destination port range et Redirect target
+port), jamais une plage sur un seul des deux. Une plage `80-443` en destination avec un port de
+redirection démarrant à `443` décale chaque port un par un (`443` est alors traduit vers `806`, pas
+`443`) : la cible ne reçoit jamais le trafic HTTPS. Pour rediriger HTTP en plus de HTTPS, créer une
+**second règle séparée** (`80 → 80`), jamais une plage combinée.
+
 ### 🔹 Fichiers du lab
 
 ```
