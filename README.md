@@ -1113,7 +1113,7 @@ docker system prune -af
 ### 🔹 Architecture cible
 
 ```mermaid
-%%{init: {"flowchart":{"wrappingWidth":220}}}%%
+%%{init: {"flowchart":{"wrappingWidth":180}}}%%
 flowchart TB
   K["🐉 Kali_PURPLE<br/>192.168.182.50"]:::risk
   P["🧱 pfSense<br/>Suricata + Squid"]:::pam
@@ -1176,21 +1176,13 @@ dashboard.
 
 ### 🔹 Étapes manuelles restantes
 
-1. ~~Créer un nouveau VMnet (DMZ) dans l'éditeur VMware.~~ Fait : `VMnet2`, `192.168.50.0/24`.
-2. ~~Créer la VM pfSense, installer Suricata et Squid.~~ Fait : WAN sur `192.168.182.0/24`
-   (Kali_PURPLE), LAN sur le VMnet DMZ ; Suricata actif sur WAN (règles Emerging Threats Open) ;
-   Squid restreint la sortie de la VM cible à Docker Hub, Quay et Okta.
-3. ~~Créer la VM cible, sur le VMnet DMZ uniquement.~~ Fait : **U-Bunt-Yuh**, Docker installé.
-4. ~~Créer une Application Integration Okta, renseigner `purple-lab/.env`.~~ Fait.
-5. ~~`./purple-lab/deploy-purple-lab.sh` sur la VM cible.~~ Fait : `juice-shop`, `waf`,
-   `oauth2-proxy`, `modsec-forwarder` tournent, chaîne testée de bout en bout.
-6. **Restant :** exposer le manager Wazuh sur le VMnet DMZ pour recevoir les alertes Suricata
-   (syslog/UDP) et le journal réduit du forwarder WAF — `kubectl port-forward` ne gère que le TCP,
-   et le réseau WSL n'est pas routé vers le VMnet DMZ ; schéma de transport encore à arrêter (voir
-   l'avertissement plus haut sur le format non validé).
-7. **Restant :** depuis Kali_PURPLE, attaques de vérification (SQLi/XSS, scan automatisé),
-   confirmer dans le dashboard Wazuh le blocage ModSecurity (alerte `1004xx`) et la détection
-   réseau Suricata (alerte `1005xx`).
+1. Exposer le manager Wazuh sur le VMnet DMZ pour recevoir les alertes Suricata (syslog/UDP) et le
+   journal réduit du forwarder WAF : `kubectl port-forward` ne gère que le TCP, et le réseau WSL
+   n'est pas routé vers le VMnet DMZ ; schéma de transport encore à arrêter (voir l'avertissement
+   plus haut sur le format non validé).
+2. Depuis Kali_PURPLE, attaques de vérification (SQLi/XSS, scan automatisé), confirmer dans le
+   dashboard Wazuh le blocage ModSecurity (alerte `1004xx`) et la détection réseau Suricata
+   (alerte `1005xx`).
 
 ---
 
