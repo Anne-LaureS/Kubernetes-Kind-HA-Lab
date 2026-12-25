@@ -162,6 +162,9 @@ Kubernetes-Kind-HA-Lab/
 ├── kind-config.yaml
 ├── ingress-servicemonitor.yaml
 ├── .gitignore
+├── LICENSE
+├── assets/
+│   └── logo.png
 ├── app/
 │   ├── v1/
 │   │   ├── index.html
@@ -182,6 +185,7 @@ Kubernetes-Kind-HA-Lab/
 │   └── notification-policies/
 │       └── default.json
 ├── scripts/
+│   ├── bootstrap-cluster.sh       (reconstruit le cluster et tout ce qui peut l'être sans secret)
 │   ├── deploy-grafana.sh
 │   ├── deploy-ingress.sh
 │   ├── deploy-oauth2-proxy.sh
@@ -232,9 +236,16 @@ Kubernetes-Kind-HA-Lab/
 │   ├── alert-rule.png
 │   ├── elasticsearch.png
 │   ├── wazuh-dashboard.png
+│   ├── wazuh-alertes-okta.png
+│   ├── wazuh-synchro-jml-okta.png
+│   ├── wazuh-alerte-rdp-hors-bastion.png
+│   ├── wazuh-alerte-rdp-regle.png
+│   ├── wazuh-alerte-hors-jit.png
 │   ├── grafana-home.png
 │   ├── okta-app.png
-│   └── okta-deploy.png
+│   ├── okta-deploy.png
+│   ├── okta-redirect-uris.png
+│   └── purple-lab-juice-shop.png
 └── README.md
 ```
 
@@ -1133,11 +1144,6 @@ flowchart TB
 Ordre de la chaîne : `pfSense → oauth2-proxy → nginx+ModSecurity → Juice Shop`. L'authentification
 Okta protège l'accès légitime ; le WAF inspecte/bloque tout le trafic, y compris les tentatives
 d'authentification elles-mêmes.
-
-⚠️ La VM **Win-Ware** envisagée initialement comme cible est **hors scope** de ce lab : c'est la VM
-air-gapée du projet [Reverse_Engineering](https://github.com/Anne-LaureS/Reverse_Engineering), à ne
-pas toucher. La VM cible de ce lab est une **nouvelle VM Debian/Ubuntu**, avec Docker et un accès
-sortant *filtré* (via Squid sur pfSense), pas Win-Ware.
 
 ### 🔹 Fichiers du lab
 

@@ -8,6 +8,7 @@
 #   scripts/deploy-grafana.sh         (dashboards, alertes — demande ALERT_EMAIL et API_KEY)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+export PATH="$PATH:/snap/bin"
 
 echo "☸️  Cluster KinD..."
 kind create cluster --config kind-config.yaml
