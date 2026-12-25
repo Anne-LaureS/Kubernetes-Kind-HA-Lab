@@ -1148,14 +1148,15 @@ Okta protège l'accès légitime ; le WAF inspecte/bloque tout le trafic, y comp
 d'authentification elles-mêmes.
 
 **Port forward WAN → DMZ** (pfSense, *Firewall → NAT → Port Forward*) pour que Kali_PURPLE atteigne
-la cible : WAN `443 (HTTPS)` → `192.168.50.101:443 (HTTPS)`, interface WAN, protocole TCP, "Add
-associated filter rule" coché (crée la règle de pare-feu WAN correspondante).
+la cible :
 
-⚠️ Piège rencontré : un **port unique** des deux côtés (Destination port range et Redirect target
-port), jamais une plage sur un seul des deux. Une plage `80-443` en destination avec un port de
-redirection démarrant à `443` décale chaque port un par un (`443` est alors traduit vers `806`, pas
-`443`) : la cible ne reçoit jamais le trafic HTTPS. Pour rediriger HTTP en plus de HTTPS, créer une
-**second règle séparée** (`80 → 80`), jamais une plage combinée.
+- Interface : WAN, protocole : TCP
+- Destination port range : `HTTPS (443)` à `HTTPS (443)` (un port unique, pas une plage)
+- Redirect target IP : `192.168.50.101`, Redirect target port : `HTTPS (443)` (un port unique)
+- "Add associated filter rule" coché (crée la règle de pare-feu WAN correspondante)
+- Pour rediriger aussi le port 80, créer une seconde règle séparée (`80 → 80`) plutôt que d'étendre
+  celle-ci en plage `80-443` : pfSense traduirait alors chaque port de la plage un par un à partir du
+  premier port de redirection (`443` deviendrait `806`, pas `443`).
 
 ### 🔹 Fichiers du lab
 
