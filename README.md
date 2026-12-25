@@ -1101,9 +1101,9 @@ docker system prune -af
 
 > ⚠️ **Travail en cours.** La chaîne réseau (pfSense, Squid, Suricata, Okta, WAF, Juice Shop) est
 > montée sur VMware et validée de bout en bout sur la VM cible. Les attaques de vérification depuis
-> Kali_PURPLE (SQLi, XSS) sont bien bloquées par le WAF. Il reste à installer l'agent Wazuh sur la VM
-> cible pour raccorder ces alertes WAF (et celles de Suricata) au SIEM (section « Étapes manuelles
-> restantes »).
+> Kali_PURPLE (SQLi, XSS) sont bien bloquées par le WAF, et l'agent Wazuh de la VM cible remonte déjà
+> ces alertes (`1004xx`) au dashboard. Il reste à raccorder les alertes Suricata (section « Étapes
+> manuelles restantes »).
 
 ### 🔹 Validé
 
@@ -1192,6 +1192,7 @@ purple-lab/
 ├── docker-compose.yml       (juice-shop, waf, oauth2-proxy, modsec-forwarder)
 ├── .env.example             (variables Okta — copier en .env, jamais commité)
 ├── deploy-purple-lab.sh     (certificat TLS auto-signé + docker compose up)
+├── deploy-wazuh-agent.sh    (installe et enregistre l'agent Wazuh sur cette VM)
 ├── modsec-forwarder.py      (réduit le journal d'audit ModSecurity avant lecture par l'agent Wazuh)
 └── Dockerfile.forwarder
 ```
@@ -1214,17 +1215,49 @@ Côté Wazuh (`wazuh/wazuh_managers/wazuh_conf/`) :
 | 100501 | 8 | alerte Suricata priorité moyenne |
 | 100502 | **12** | alerte Suricata priorité haute (T1190) |
 
-Le journal d'audit ModSecurity réduit par `modsec-forwarder.py` a été validé sur un déploiement
-réel : les requêtes malveillantes envoyées depuis Kali_PURPLE produisent bien les champs attendus
-(`client_ip`, `uri`, `rule_id`, `severity`, `action`) dans `forwarder-output/modsec-events.json`.
-Reste à vérifier, une fois l'agent Wazuh installé sur la VM cible (section « Étapes manuelles
-restantes »), que le décodeur/les règles `1004xx` interprètent correctement ce format une fois lu
-par l'agent.
+Chaîne WAF validée de bout en bout sur un déploiement réel : les requêtes malveillantes envoyées
+depuis Kali_PURPLE sont bloquées par ModSecurity, réduites par `modsec-forwarder.py`
+(`forwarder-output/modsec-events.json`), lues par l'agent Wazuh de la VM cible et déclenchent bien
+la règle `100401` dans le dashboard (Threat Hunting, `rule.id:100401`).
 
 ⚠️ Le format exact des alertes Suricata relayées par pfSense n'est en revanche **pas encore validé
 sur un déploiement réel** — comme pour le collecteur Okta (414 alertes rejetées au premier essai,
 section 12), un ajustement du décodeur est à prévoir une fois les premières alertes réelles
 observées dans le dashboard.
+
+### 🔹 Agent Wazuh sur la VM cible
+
+[`deploy-wazuh-agent.sh`](purple-lab/deploy-wazuh-agent.sh) installe le paquet, configure
+`ossec.conf` (manager, `localfile` sur `forwarder-output/modsec-events.json`) et enregistre
+l'agent — idempotent, à relancer sans risque après un premier succès.
+
+**Prérequis :**
+
+- `packages.wazuh.com` autorisé dans la whitelist Squid de pfSense (dépôt apt de l'agent) — sans ça
+  `apt-get update` échoue en `403` sur ce domaine.
+- Port-forwards Windows vers l'IP de la VM cible, et règle de pare-feu scopée à cette IP (PowerShell
+  administrateur) :
+  ```powershell
+  kubectl -n wazuh port-forward --address <IP-DMZ-hôte-Windows> svc/wazuh 1515:1515
+  kubectl -n wazuh port-forward --address <IP-DMZ-hôte-Windows> svc/wazuh-workers 1514:1514
+
+  New-NetFirewallRule -DisplayName 'Wazuh - agent purple-lab' -Direction Inbound -Protocol TCP `
+    -LocalAddress <IP-DMZ-hôte-Windows> -LocalPort 1514,1515 -RemoteAddress <IP-VM-cible> -Action Allow -Profile Any
+  ```
+
+**Sur la VM cible**, mot de passe d'enregistrement depuis
+`wazuh/secrets/wazuh-authd-pass-secret.yaml` :
+
+```bash
+cd purple-lab
+sudo WAZUH_MANAGER_IP=<IP-DMZ-hôte-Windows> WAZUH_REGISTRATION_PASSWORD=<mot-de-passe> ./deploy-wazuh-agent.sh
+```
+
+Vérifier depuis le cluster :
+
+```bash
+kubectl -n wazuh exec wazuh-manager-master-0 -- /var/ossec/bin/agent_control -l
+```
 
 ### 🔹 Transport des alertes Suricata (syslog/UDP)
 
@@ -1251,12 +1284,12 @@ New-NetFirewallRule -DisplayName 'Wazuh - syslog pfSense (lab purple team)' -Dir
 
 ### 🔹 Étapes manuelles restantes
 
-1. Installer et enregistrer l'agent Wazuh sur la VM cible, avec un `localfile` sur
-   `purple-lab/forwarder-output/modsec-events.json`, pour que les alertes WAF (`1004xx`) remontent
-   au dashboard.
-2. Pointer l'export syslog de Suricata vers l'IP du VMnet DMZ côté hôte Windows, port `514/UDP`
+Les alertes WAF (`1004xx`) remontent déjà au dashboard (agent Wazuh installé sur la VM cible, voir
+ci-dessus). Reste :
+
+1. Pointer l'export syslog de Suricata vers l'IP du VMnet DMZ côté hôte Windows, port `514/UDP`
    (voir ci-dessus), pour que les alertes réseau (`1005xx`) remontent au dashboard.
-3. Confirmer dans le dashboard Wazuh la réception des alertes `1004xx` et `1005xx`.
+2. Confirmer dans le dashboard Wazuh la réception des alertes `1005xx`.
 
 ---
 
