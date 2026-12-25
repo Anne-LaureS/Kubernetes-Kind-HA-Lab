@@ -1047,10 +1047,10 @@ ce qu'il montrait. Leurs évènements réels ont été rejoués : 36 évènement
 - chaque alerte est rattachée à son évènement par son identifiant, parce que le vrai journal Okta
   arrive en même temps sur le manager.
 
-### 🔹 Préparation de la prochaine évolution : VM Kali_PURPLE
+### 🔹 VM Kali_PURPLE (attaquant du lab purple team, section 15)
 
-En vue d'un futur lab (WAF/reverse-proxy, Zero Trust, segmentation + détection), une VM `Kali_PURPLE`
-a été mise en place avec deux interfaces réseau :
+La VM `Kali_PURPLE` sert de poste attaquant pour le lab purple team (section 15 : WAF, Zero Trust,
+segmentation/détection). Deux interfaces réseau :
 
 | Interface | IP | Méthode | Usage |
 |---|---|---|---|
