@@ -42,6 +42,8 @@ configMapGenerator:
       - wazuh_managers/wazuh_conf/worker.conf
       # Règles locales (contrôle du bastion d'administration), montées dans le master.
       - wazuh_managers/wazuh_conf/local_rules.xml
+      # Décodeur Suricata du lab purple team (alertes pfSense en syslog).
+      - wazuh_managers/wazuh_conf/local_decoder.xml
       # Collecteur du journal système Okta (module « command » du master).
       - wazuh_managers/okta/okta-system-log.py
   - name: dashboard-conf

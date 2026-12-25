@@ -1,0 +1,17 @@
+<!--
+  Décodeur pour les alertes Suricata reçues en syslog depuis pfSense (lab purple team, voir
+  local_rules.xml, groupe « suricata »). Format fast.log classique :
+  [**] [gid:sid:rev] message [**] [Classification: texte] [Priority: n] {PROTO} srcip:srcport -> dstip:dstport
+  Le décodeur syslog intégré de Wazuh extrait d'abord hostname/program_name ; celui-ci ne traite
+  que la partie message, avec program_name "suricata" (nom du service envoyé par pfSense).
+-->
+<decoder name="suricata">
+  <program_name>^suricata</program_name>
+</decoder>
+
+<decoder name="suricata-alert">
+  <parent>suricata</parent>
+  <prematch type="pcre2">\[\*\*\] \[\d+:\d+:\d+\]</prematch>
+  <regex type="pcre2" offset="after_parent">^\[\*\*\] \[\d+:\d+:\d+\] (.+?) \[\*\*\] \[Classification: (.+?)\] \[Priority: (\d+)\] \{(\w+)\} (\S+):(\d+) -> (\S+):(\d+)</regex>
+  <order>signature,classification,priority,protocol,srcip,srcport,dstip,dstport</order>
+</decoder>

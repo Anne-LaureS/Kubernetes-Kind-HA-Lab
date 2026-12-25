@@ -6,6 +6,7 @@ kubeconfig.yaml
 # Secrets / environnement local
 .env
 .env.*
+!purple-lab/.env.example
 
 # Fichiers temporaires
 *.tmp
@@ -18,6 +19,10 @@ wazuh/certs/dashboard_http/*.pem
 
 # Certificat TLS auto-signé de l'Ingress, généré localement (clé privée - ne jamais commit)
 ingress-certs/
+
+# Lab purple team : certificat TLS auto-signé et journal WAF réduit, générés localement
+purple-lab/certs/
+purple-lab/forwarder-output/
 
 # OS / éditeur
 .DS_Store

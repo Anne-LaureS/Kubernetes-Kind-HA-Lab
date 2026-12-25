@@ -81,6 +81,7 @@ flowchart LR
 12. [Installation de Wazuh (SIEM)](#️-12-installation-de-wazuh-siem)
 13. [Mettre le labo en pause / le reprendre](#️-13-mettre-le-labo-en-pause--le-reprendre)
 14. [Nettoyage](#-14-nettoyage-du-cluster-et-des-images-docker-inutiles)
+15. [Lab Purple Team : WAF + Zero Trust + Segmentation/Détection](#-15-lab-purple-team--waf--zero-trust--segmentationdétection-en-cours)
 
 ---
 
@@ -1015,6 +1016,19 @@ ce qu'il montrait. Leurs évènements réels ont été rejoués : 36 évènement
 - chaque alerte est rattachée à son évènement par son identifiant, parce que le vrai journal Okta
   arrive en même temps sur le manager.
 
+### 🔹 Préparation de la prochaine évolution : VM Kali_PURPLE
+
+En vue d'un futur lab (WAF/reverse-proxy, Zero Trust, segmentation + détection), une VM `Kali_PURPLE`
+a été mise en place avec deux interfaces réseau :
+
+| Interface | IP | Méthode | Usage |
+|---|---|---|---|
+| `eth0` | `192.168.10.9/24` | DHCP (bail ~20 min, **change**) | réseau `192.168.10.0/24` (celui de DC1) |
+| `eth1` | `192.168.182.50/24` | **statique** (NetworkManager, `ipv4.method: manual`) | adresse stable à utiliser pour SSH et les futures intégrations (ex. agent Wazuh) |
+
+⚠️ Toujours viser `192.168.182.50` (utilisateur `daily_kmen`, clé SSH dédiée) pour joindre cette VM —
+`192.168.10.9` est dynamique et peut changer au renouvellement du bail DHCP.
+
 ---
 
 # ⏸️ 13. Mettre le labo en pause / le reprendre
@@ -1045,6 +1059,107 @@ Contrairement à la pause ci-dessus, ceci **supprime définitivement** le cluste
 kind delete cluster --name kind
 docker system prune -af
 ```
+
+---
+
+# 🟣 15. Lab Purple Team : WAF + Zero Trust + Segmentation/Détection (en cours)
+
+> ⚠️ **Travail en cours.** Les manifests, règles et scripts ci-dessous sont écrits et vérifiables
+> isolément (`scripts/test-wazuh-rules.sh`), mais l'infrastructure réseau (VMware, pfSense) n'est
+> pas encore montée — ce qui suit sert de plan d'exécution et de référence, pas d'un lab déjà
+> fonctionnel de bout en bout.
+
+Évolution du lab combinant quatre axes de sécurité réseau autour d'une boucle complète
+*attaque → détection → correction* :
+
+1. **WAF** (reverse-proxy + ModSecurity/OWASP CRS) devant [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/).
+2. **Proxy sortant filtré** (Squid sur pfSense) : la VM cible n'a qu'un accès Internet restreint
+   (Docker Hub, Okta), pas un accès libre.
+3. **Zero Trust Okta** (`oauth2-proxy`) devant l'application, même tenant Okta que pour Wazuh
+   (section 10), nouvelle Application Integration dédiée.
+4. **Segmentation + détection** : pfSense en coupure (DMZ), Suricata en IDS, alertes remontées au
+   même SIEM Wazuh (section 12) que l'annuaire (DC1) et le journal système Okta.
+
+### 🔹 Architecture cible
+
+```mermaid
+%%{init: {"flowchart":{"wrappingWidth":220}}}%%
+flowchart LR
+  K["🐉 Kali_PURPLE<br/>192.168.182.50"]:::risk
+  P["🧱 pfSense<br/>Suricata + Squid"]:::pam
+  O["🔑 oauth2-proxy<br/>Okta OIDC"]:::okta
+  W["🛡️ nginx + ModSecurity<br/>OWASP CRS"]:::k8s
+  J["🎯 Juice Shop"]:::k8s
+  SIEM["☸️ Wazuh<br/>1004xx WAF · 1005xx Suricata"]:::k8s
+  K --> P --> O --> W --> J
+  P -.-> SIEM
+  W -.-> SIEM
+  classDef risk fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
+  classDef pam fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#1f2328
+  classDef okta fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1f2328
+  classDef k8s fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#1f2328
+```
+
+Ordre de la chaîne : `pfSense → oauth2-proxy → nginx+ModSecurity → Juice Shop`. L'authentification
+Okta protège l'accès légitime ; le WAF inspecte/bloque tout le trafic, y compris les tentatives
+d'authentification elles-mêmes.
+
+⚠️ La VM **Win-Ware** envisagée initialement comme cible est **hors scope** de ce lab : c'est la VM
+air-gapée du projet [Reverse_Engineering](https://github.com/Anne-LaureS/Reverse_Engineering), à ne
+pas toucher. La VM cible de ce lab est une **nouvelle VM Debian/Ubuntu**, avec Docker et un accès
+sortant *filtré* (via Squid sur pfSense), pas Win-Ware.
+
+### 🔹 Fichiers du lab
+
+```
+purple-lab/
+├── docker-compose.yml       (juice-shop, waf, oauth2-proxy, modsec-forwarder)
+├── .env.example             (variables Okta — copier en .env, jamais commité)
+├── deploy-purple-lab.sh     (certificat TLS auto-signé + docker compose up)
+├── modsec-forwarder.py      (réduit le journal d'audit ModSecurity avant lecture par l'agent Wazuh)
+└── Dockerfile.forwarder
+```
+
+Côté Wazuh (`wazuh/wazuh_managers/wazuh_conf/`) :
+
+- `master.conf` : nouveau bloc `<remote>` (syslog/UDP, port 514) pour les alertes Suricata de pfSense.
+- `local_decoder.xml` *(nouveau)* : décodeur `suricata-alert` (format fast.log relayé en syslog).
+- `local_rules.xml` : deux nouveaux groupes, `modsecurity,waf,` (règles `1004xx`) et
+  `suricata,network_ids,` (règles `1005xx`).
+- `wazuh-master-svc.yaml` : port `syslog` (514/UDP) ajouté au Service `wazuh`.
+
+| Règle | Niveau | Évènement |
+|---|---|---|
+| 100400 | 3 | requête évaluée par le WAF : tracée |
+| 100401 | 8 | requête bloquée par ModSecurity (CRS) |
+| 100402 | **12** | sévérité CRITICAL (ex. injection SQL) bloquée (T1190) |
+| 100403 | **10** | 8 requêtes bloquées en 2 min depuis la même IP : scan automatisé (T1595) |
+| 100500 | 3 | alerte Suricata : tracée |
+| 100501 | 8 | alerte Suricata priorité moyenne |
+| 100502 | **12** | alerte Suricata priorité haute (T1190) |
+
+⚠️ Le format exact des alertes Suricata relayées par pfSense (et du journal d'audit ModSecurity de
+l'image `owasp/modsecurity-crs:nginx`) n'est **pas encore validé sur un déploiement réel** — comme
+pour le collecteur Okta (414 alertes rejetées au premier essai, section 12), un ajustement du
+décodeur/forwarder est à prévoir une fois les premières alertes réelles observées dans le
+dashboard.
+
+### 🔹 Étapes manuelles restantes (VMware / pfSense / Okta)
+
+1. Créer un nouveau VMnet (DMZ) dans l'éditeur VMware.
+2. Créer la VM **pfSense** (2 cartes réseau : WAN sur `192.168.182.0/24`, LAN sur le VMnet DMZ),
+   installer les paquets **Suricata** (IDS sur WAN, export syslog vers le manager Wazuh) et
+   **Squid** (proxy sortant filtré : Docker Hub + domaines Okta uniquement pour la VM cible).
+3. Créer la **VM cible** (Debian/Ubuntu, Docker), sur le VMnet DMZ uniquement.
+4. Exposer le manager Wazuh sur le VMnet DMZ (`kubectl -n wazuh port-forward --address <IP-hôte-
+   DMZ> svc/wazuh 514:514/udp` + règle de pare-feu Windows scopée à pfSense) — même schéma que
+   « Raccorder DC1 » en section 12.
+5. Créer une nouvelle Application Integration Okta (même tenant que Wazuh), puis renseigner
+   `purple-lab/.env`.
+6. `./purple-lab/deploy-purple-lab.sh` sur la VM cible.
+7. Depuis Kali_PURPLE : attaques de vérification (SQLi/XSS basiques), confirmer le blocage
+   ModSecurity (403 + alerte 1004xx) et la détection réseau Suricata (alerte 1005xx) dans le
+   dashboard Wazuh.
 
 ---
 

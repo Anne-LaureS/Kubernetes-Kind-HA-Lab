@@ -66,6 +66,11 @@ spec:
               mountPath: /wazuh-config-mount/etc/rules/local_rules.xml
               subPath: local_rules.xml
               readOnly: true
+            # Décodeur Suricata du lab purple team (alertes pfSense en syslog).
+            - name: config
+              mountPath: /wazuh-config-mount/etc/decoders/local_decoder.xml
+              subPath: local_decoder.xml
+              readOnly: true
             # Collecteur du journal système Okta, lancé par le module « command » (master.conf).
             - name: config
               mountPath: /okta-system-log/okta-system-log.py

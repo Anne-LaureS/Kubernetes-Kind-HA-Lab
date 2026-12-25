@@ -1,13 +1,17 @@
 # Exécuté dans le manager Wazuh (master) par scripts/test-wazuh-rules.sh.
 # Envoie chaque évènement au moteur d'analyse, puis lit l'alerte produite dans alerts.json :
 #   - évènement Windows (JSON de l'agent, évènement en XML) : comme un agent (file « f », EventChannel) ;
-#   - ligne JSON (journal système Okta) : comme le fichier lu par le manager (file « 1 », localfile).
+#   - ligne JSON (journal système Okta ou WAF/ModSecurity) : comme le fichier lu par le manager
+#     (file « 1 », localfile) ;
+#   - ligne de syslog brute (alerte Suricata, lab purple team) : file « 1 » également, pour que le
+#     pré-décodeur syslog de Wazuh en extraie le program_name (voir wazuh_conf/local_decoder.xml).
 # Format des fichiers : une ligne par cas, « règle attendue (ou aucune) <tabulation> évènement ».
 import json, re, socket, sys, time
 
 ALERTS = '/var/ossec/logs/alerts/alerts.json'
-OURS = re.compile(r'^100[23]\d\d$')   # règles locales du lab (local_rules.xml)
+OURS = re.compile(r'^100[2345]\d\d$')   # règles locales du lab (local_rules.xml)
 OKTA_LOG = '/var/ossec/logs/okta/okta-system-log.json'
+WAF_LOG = '/var/ossec/logs/waf/modsec-events.json'
 
 def count_lines():
     with open(ALERTS, encoding='utf-8') as f:
@@ -44,7 +48,7 @@ for path in sys.argv[1:]:
         if not raw.strip():
             continue
         expected, event = raw.rstrip('\n').split('\t', 1)
-        # Ligne du journal Okta : objet JSON avec « integration ». Sinon, évènement Windows (JSON de l'agent).
+        # Ligne JSON avec « integration » (Okta ou WAF). Sinon, XML Windows, ou syslog brut (Suricata).
         j = json.loads(event) if event.startswith('{') else {}
         if j.get('integration') == 'okta':
             o = j.get('okta') or {}
@@ -52,7 +56,13 @@ for path in sys.argv[1:]:
             label = (o.get('actor') or {}).get('alternateId') or (j.get('okta_collector') or {}).get('status', '')
             message = '1:%s:%s' % (OKTA_LOG, event)
             okta_uuid = o.get('uuid', '')
-        else:
+        elif j.get('integration') == 'waf':
+            w = j.get('waf') or {}
+            event_id = w.get('rule_id') or 'waf'
+            label = '%s %s depuis %s' % (w.get('method', ''), w.get('uri', ''), w.get('client_ip', ''))
+            message = '1:%s:%s' % (WAF_LOG, event)
+            okta_uuid = None
+        elif event.lstrip().startswith('<'):
             event_id = re.search(r'<EventID>(\d+)<', event).group(1)
             message = 'f:EventChannel:' + event
             okta_uuid = None
@@ -60,6 +70,13 @@ for path in sys.argv[1:]:
                 label = '%s, ouverture de session type %s' % (data(event, 'TargetUserName'), data(event, 'LogonType'))
             else:
                 label = '%s -> %s' % (data(event, 'SubjectUserName'), data(event, 'TargetUserName'))
+        else:
+            # Alerte Suricata (fast.log) relayée en syslog par pfSense.
+            event_id = re.search(r'\[\d+:(\d+):\d+\]', event)
+            event_id = event_id.group(1) if event_id else 'suricata'
+            label = event.split('] ', 2)[-1].split(' [**]')[0][:42]
+            message = '1:192.168.50.1:' + event
+            okta_uuid = None
         start = count_lines()
         sock.send(message.encode('utf-8'))
         # Attente active : l'alerte peut mettre plusieurs secondes quand le manager est chargé. Sans

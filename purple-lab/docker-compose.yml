@@ -1,0 +1,97 @@
+# Lab purple team : WAF + Zero Trust Okta devant Juice Shop, sur la VM cible de la DMZ.
+# Chaîne : pfSense (réseau) -> oauth2-proxy (identité, Okta) -> waf (ModSecurity/OWASP CRS) -> juice-shop.
+# Voir purple-lab/.env.example pour les variables à définir avant déploiement (jamais commitées).
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: juice-shop
+    restart: unless-stopped
+    networks:
+      - internal
+    # Pas de port publié : uniquement joignable depuis le WAF, sur le réseau interne.
+
+  waf:
+    image: owasp/modsecurity-crs:nginx
+    container_name: waf
+    restart: unless-stopped
+    # Le conteneur waf écrit /var/log/modsecurity/audit.json en tant qu'utilisateur nginx
+    # (non-root), mais la racine du volume nommé modsec-audit est créée root:root 755 par Docker
+    # au premier montage (seul le sous-dossier image "audit/" récupère les bonnes permissions) :
+    # sans ce chmod, ModSecurity échoue silencieusement à ouvrir le fichier d'audit (aucune erreur
+    # dans les logs nginx, juste une absence totale du fichier) et aucun évènement ne remonte au
+    # forwarder. Un conteneur d'init séparé serait sujet à une course avec l'initialisation du
+    # volume ; on le fait donc ici, dans l'entrypoint lui-même, qui démarre encore en root avant
+    # que nginx ne passe la main à l'utilisateur nginx pour ses workers.
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-c", "chmod -R 0777 /var/log/modsecurity && exec /docker-entrypoint.sh \"$$@\"", "--"]
+    command: ["nginx", "-g", "daemon off;"]
+    environment:
+      BACKEND: "http://juice-shop:3000"
+      PORT: "8080"
+      MODSEC_RULE_ENGINE: "On"
+      MODSEC_AUDIT_LOG_FORMAT: "JSON"
+      MODSEC_AUDIT_LOG: "/var/log/modsecurity/audit.json"
+      BLOCKING_PARANOIA: "1"
+      ANOMALY_INBOUND: "5"
+      ANOMALY_OUTBOUND: "4"
+    volumes:
+      - modsec-audit:/var/log/modsecurity
+    networks:
+      - internal
+      - edge
+    depends_on:
+      - juice-shop
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
+    container_name: oauth2-proxy
+    restart: unless-stopped
+    env_file:
+      - .env
+    command:
+      - --provider=oidc
+      - --oidc-issuer-url=${OIDC_ISSUER_URL}
+      - --redirect-url=${REDIRECT_URL}
+      - --http-address=0.0.0.0:4180
+      - --upstream=http://waf:8080
+      - --email-domain=*
+      - --scope=openid email profile
+      - --cookie-secure=true
+      - --cookie-expire=3h
+      - --skip-provider-button=true
+      - --code-challenge-method=S256
+      - --tls-cert-file=/certs/tls.crt
+      - --tls-key-file=/certs/tls.key
+    volumes:
+      - ./certs:/certs:ro
+    ports:
+      - "443:4180"
+    networks:
+      - edge
+    depends_on:
+      - waf
+
+  # Lecture + réduction du journal d'audit ModSecurity (JSON) avant envoi à l'agent Wazuh : même
+  # précaution que pour le journal Okta (README section 12) — un champ de type instable au premier
+  # document ferait rejeter tous les suivants par l'indexer.
+  modsec-forwarder:
+    build:
+      context: .
+      dockerfile: Dockerfile.forwarder
+    container_name: modsec-forwarder
+    restart: unless-stopped
+    volumes:
+      - modsec-audit:/var/log/modsecurity:ro
+      - ./forwarder-output:/output
+    environment:
+      MODSEC_AUDIT_LOG: "/var/log/modsecurity/audit.json"
+      OUTPUT_FILE: "/output/modsec-events.json"
+
+networks:
+  internal:
+    internal: true
+  edge:
+
+volumes:
+  modsec-audit:
