@@ -326,18 +326,19 @@
 </group>
 
 <!--
-  Lab purple team : Suricata, en IDS sur l'interface WAN de pfSense (entre Kali_PURPLE et la DMZ),
-  alertes envoyées en syslog UDP au manager (master.conf, bloc <remote> dédié, port 514). Format
-  attendu : le fast.log de Suricata tel que relayé par pfSense (« Alerts to Remote Syslog Server »).
-  Décodeur : wazuh_conf/local_decoder.xml (« suricata-alert »).
-  ⚠️ Format non encore validé sur un pfSense réel (voir plan du lab) : à ajuster, comme pour le
-  journal Okta en section 12, une fois les premières alertes réelles reçues dans le dashboard.
+  Lab purple team : Suricata, en IDS sur les interfaces WAN et LAN de pfSense (entre Kali_PURPLE et
+  la DMZ), alertes envoyées en syslog UDP au manager (master.conf, bloc <remote> dédié, port 514,
+  voir section 15 du README pour le relais TCP->UDP qui achemine ce flux). Format réel validé sur
+  un déploiement réel (« Send Alerts to System Log » de pfSense) : décodeurs « suricata » et
+  « suricata-alert » dans wazuh_conf/local_decoder.xml.
 -->
 <group name="suricata,network_ids,">
 
-  <!-- Toute alerte Suricata : tracée, sans alerte de niveau. -->
+  <!-- Toute alerte Suricata : tracée, sans alerte de niveau.
+       decoded_as référence le décodeur parent (« suricata »), pas l'enfant (« suricata-alert ») :
+       validé sur un déploiement réel, le nom du décodeur enfant ne matche pas ici. -->
   <rule id="100500" level="3">
-    <decoded_as>suricata-alert</decoded_as>
+    <decoded_as>suricata</decoded_as>
     <description>Suricata : $(signature) ($(protocol) $(srcip):$(srcport) -> $(dstip):$(dstport))</description>
   </rule>
 

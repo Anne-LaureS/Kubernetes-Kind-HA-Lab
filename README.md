@@ -229,8 +229,12 @@ Kubernetes-Kind-HA-Lab/
 │   ├── docker-compose.yml
 │   ├── .env.example
 │   ├── deploy-purple-lab.sh
+│   ├── deploy-wazuh-agent.sh
 │   ├── modsec-forwarder.py
 │   ├── Dockerfile.forwarder
+│   ├── wazuh-syslog-relay/   (relais TCP<->UDP, syslog Suricata ; voir section 15)
+│   │   ├── tcp_udp_relay.py
+│   │   └── udp-relay-syslog.ps1
 │   └── certs/                (certificat TLS auto-signé, généré localement, non commité)
 ├── screenshots/
 │   ├── dashboard.png
@@ -251,7 +255,9 @@ Kubernetes-Kind-HA-Lab/
 │   ├── purple-lab-waf-alert-100401.png
 │   ├── pfsense-logo.png
 │   ├── waf-icon.png
-│   └── pfsense-gateway-opt1.png
+│   ├── pfsense-gateway-opt1.png
+│   ├── pfsense-suricata-remote-syslog.png
+│   └── pfsense-suricata-firewall-rule.png
 └── README.md
 ```
 
@@ -1103,8 +1109,10 @@ docker system prune -af
 > ⚠️ **Travail en cours.** La chaîne réseau (pfSense, Squid, Suricata, Okta, WAF, Juice Shop) est
 > montée sur VMware et validée de bout en bout sur la VM cible. Les attaques de vérification depuis
 > Kali_PURPLE (SQLi, XSS) sont bien bloquées par le WAF, et l'agent Wazuh de la VM cible remonte déjà
-> ces alertes (`1004xx`) au dashboard. Il reste à raccorder les alertes Suricata (section « Étapes
-> manuelles restantes »).
+> ces alertes (`1004xx`) au dashboard. Les alertes réseau Suricata (`1005xx`) remontent elles aussi
+> au dashboard, de bout en bout depuis pfSense (voir « Transport des alertes Suricata »). Reste à
+> affiner les règles Suricata personnalisées (détection JA3/JA4 au-delà du test de diagnostic
+> actuel).
 
 ### 🔹 Validé
 
@@ -1119,6 +1127,9 @@ docker system prune -af
   <p align="center">
     <img src="screenshots/purple-lab-waf-okta-app.png" width="40%" alt="Application Okta purple-lab-waf, active" />
   </p>
+- **Segmentation + détection (Suricata sur pfSense)** : une requête envoyée depuis Kali_PURPLE
+  déclenche une alerte sur les instances WAN et LAN de Suricata, relayée en syslog jusqu'au
+  dashboard Wazuh (règle `100500`, voir section « Transport des alertes Suricata »).
 
 <p align="center">
   <img src="screenshots/purple-lab-juice-shop.png" width="90%" alt="Juice Shop accessible après authentification Okta, derrière oauth2-proxy et le WAF" />
@@ -1195,16 +1206,21 @@ purple-lab/
 ├── deploy-purple-lab.sh     (certificat TLS auto-signé + docker compose up)
 ├── deploy-wazuh-agent.sh    (installe et enregistre l'agent Wazuh sur cette VM)
 ├── modsec-forwarder.py      (réduit le journal d'audit ModSecurity avant lecture par l'agent Wazuh)
-└── Dockerfile.forwarder
+├── Dockerfile.forwarder
+└── wazuh-syslog-relay/
+    ├── tcp_udp_relay.py     (relais TCP->UDP interne au pod wazuh-manager-master-0)
+    └── udp-relay-syslog.ps1 (relais UDP->TCP côté Windows, voir « Transport des alertes Suricata »)
 ```
 
 Côté Wazuh (`wazuh/wazuh_managers/wazuh_conf/`) :
 
 - `master.conf` : nouveau bloc `<remote>` (syslog/UDP, port 514) pour les alertes Suricata de pfSense.
-- `local_decoder.xml` *(nouveau)* : décodeur `suricata-alert` (format fast.log relayé en syslog).
+- `local_decoder.xml` *(nouveau)* : décodeurs `suricata` et `suricata-alert`, format réel validé sur
+  un déploiement (voir « Transport des alertes Suricata »).
 - `local_rules.xml` : deux nouveaux groupes, `modsecurity,waf,` (règles `1004xx`) et
   `suricata,network_ids,` (règles `1005xx`).
-- `wazuh-master-svc.yaml` : port `syslog` (514/UDP) ajouté au Service `wazuh`.
+- `wazuh-master-svc.yaml` : port `syslog` (514/UDP) ajouté au Service `wazuh`, déclaré mais plus
+  utilisé par le chemin actif (voir « Transport des alertes Suricata »).
 
 | Règle | Niveau | Évènement |
 |---|---|---|
@@ -1225,10 +1241,13 @@ la règle `100401` dans le dashboard (Threat Hunting, `rule.id:100401`).
   <img src="screenshots/purple-lab-waf-alert-100401.png" width="90%" alt="Dashboard Wazuh, Threat Hunting, filtre rule.id:100401 : 678 alertes WAF pour l'agent purple-lab-ubunt-yuh" />
 </p>
 
-⚠️ Le format exact des alertes Suricata relayées par pfSense n'est en revanche **pas encore validé
-sur un déploiement réel** — comme pour le collecteur Okta (414 alertes rejetées au premier essai,
-section 12), un ajustement du décodeur est à prévoir une fois les premières alertes réelles
-observées dans le dashboard.
+Chaîne Suricata validée de bout en bout sur un déploiement réel elle aussi : une requête envoyée
+depuis Kali_PURPLE déclenche une alerte sur les deux instances Suricata (WAN et LAN) de pfSense,
+relayée en syslog jusqu'au manager Wazuh (voir « Transport des alertes Suricata » ci-dessous), et
+remonte bien comme attendu en règle `100500` dans le dashboard. Comme pour le collecteur Okta (414
+alertes rejetées au premier essai, section 12), le format réel du syslog pfSense a nécessité
+d'ajuster le décodeur une fois les premières alertes réelles observées (voir le format documenté
+dans `local_decoder.xml`).
 
 ### 🔹 Agent Wazuh sur la VM cible
 
@@ -1266,35 +1285,92 @@ kubectl -n wazuh exec wazuh-manager-master-0 -- /var/ossec/bin/agent_control -l
 
 ### 🔹 Transport des alertes Suricata (syslog/UDP)
 
-`kubectl port-forward` ne gère pas l'UDP : le syslog UDP de pfSense est donc exposé via une entrée
-`extraPortMappings` statique dans `kind-config.yaml` (port hôte `514` sur `0.0.0.0` vers le
-`nodePort` `30514` du Service `wazuh`). Cette correspondance ne peut pas être ajoutée après coup :
-toute modification de `kind-config.yaml` demande de recréer entièrement le cluster (`kind delete
-cluster` puis `kind create cluster --config kind-config.yaml`, ou `scripts/bootstrap-cluster.sh`).
+**Suricata sur deux interfaces.** pfSense ne voit, sur son interface WAN, que le trafic *avant*
+traduction par la règle NAT (Firewall → NAT → Port Forward, voir ci-dessus) : une règle Suricata
+écrite sur l'IP interne réelle de la cible ne peut donc jamais matcher sur la capture WAN. Suricata
+est donc actif sur **les deux interfaces** (`Services → Suricata → Interfaces`), WAN et LAN, avec
+les mêmes règles personnalisées sur chacune : seule l'instance LAN voit l'IP interne réelle après
+NAT.
 
-Chaîne validée de bout en bout (paquet de test envoyé depuis WSL, reçu par `wazuh-remoted` puis
-rejeté comme attendu car hors de l'`allowed-ips` configurée) :
+**Route statique sur Kali_PURPLE.** Sans route explicite, le trafic de Kali_PURPLE vers le réseau
+de la DMZ (`192.168.50.0/24`) repart par la route par défaut de `eth0` (un VMnet sans rapport),
+sans jamais passer par pfSense (`Diagnostics → States` reste alors vide côté pfSense). Route à
+ajouter sur Kali_PURPLE (non persistante, à refaire après un redémarrage de la VM) :
+
+```bash
+sudo ip route add 192.168.50.0/24 via 192.168.182.130 dev eth1   # 192.168.182.130 = IP WAN de pfSense
+```
+
+**`kubectl port-forward` ne gère pas l'UDP.** Une première approche (`extraPortMappings` statique
+dans `kind-config.yaml`, port hôte `514` vers le `nodePort` `30514` du Service `wazuh`) s'est
+révélée peu fiable : le mapping se rompt silencieusement après un simple redémarrage interne du pod
+`wazuh-manager-master-0`, sans que la cause ait pu être identifiée (règles `iptables` et IP du pod
+pourtant correctes). Le chemin retenu remplace ce flux UDP bout en bout par un relais TCP, que
+`kubectl port-forward` sait gérer de façon fiable :
 
 ```
-pfSense (192.168.50.1) → hôte Windows:514/UDP → kind-control-plane:30514 → Service wazuh → wazuh-manager-master-0:514
+pfSense (syslog UDP, Remote Logging "Everything")
+  → relais UDP->TCP Windows (purple-lab/wazuh-syslog-relay/udp-relay-syslog.ps1)
+  → kubectl port-forward --address <IP-DMZ-hôte-Windows> pod/wazuh-manager-master-0 6514:6514 (TCP)
+  → relais TCP->UDP interne au pod (purple-lab/wazuh-syslog-relay/tcp_udp_relay.py)
+  → 127.0.0.1:514 (wazuh-remoted, d'où allowed-ips=127.0.0.1/32 dans master.conf)
 ```
 
-Restreindre l'exposition via une règle de pare-feu Windows scopée à l'IP LAN de pfSense (PowerShell
+Sur pfSense : `Status → System Logs → Settings` → **Remote Logging Options**, cocher Everything,
+destination `<IP-DMZ-hôte-Windows>:514` (UDP). Sur Windows, deux fenêtres PowerShell **séparées**
+doivent tourner en continu (lancer les deux dans la même fenêtre tue le port-forward) :
+
+```powershell
+# Fenêtre 1 (admin, contexte kubectl kind-kind)
+kubectl -n wazuh port-forward --address <IP-DMZ-hôte-Windows> pod/wazuh-manager-master-0 6514:6514
+
+# Fenêtre 2
+powershell.exe -ExecutionPolicy Bypass -File .\udp-relay-syslog.ps1
+```
+
+Le relais interne au pod (`tcp_udp_relay.py`) vit dans `/tmp`, donc non persistant : à redéployer
+après chaque redémarrage du pod (`kubectl apply -k`, ou tout évènement qui recrée le pod) :
+
+```bash
+kubectl -n wazuh cp purple-lab/wazuh-syslog-relay/tcp_udp_relay.py \
+  wazuh-manager-master-0:/tmp/tcp_udp_relay.py
+kubectl -n wazuh exec wazuh-manager-master-0 -- \
+  sh -c 'nohup python3 /tmp/tcp_udp_relay.py > /tmp/relay.log 2>&1 &'
+```
+
+Restreindre l'exposition via une règle de pare-feu Windows scopée à l'IP WAN de pfSense (PowerShell
 administrateur) :
 
 ```powershell
 New-NetFirewallRule -DisplayName 'Wazuh - syslog pfSense (lab purple team)' -Direction Inbound `
-  -Protocol UDP -LocalPort 514 -RemoteAddress 192.168.50.1 -Action Allow -Profile Any
+  -Protocol UDP -LocalPort 514 -RemoteAddress <IP-WAN-pfSense> -Action Allow -Profile Any
 ```
+
+<p align="center">
+  <img src="screenshots/pfsense-suricata-remote-syslog.png" width="80%" alt="pfSense Status > System Logs > Settings : Remote Logging vers l'hôte Windows, port 514/UDP" />
+  <img src="screenshots/pfsense-suricata-firewall-rule.png" width="80%" alt="Règle de pare-feu Windows (New-NetFirewallRule) scopée à l'IP WAN de pfSense pour le syslog" />
+</p>
+
+**Format réel du syslog pfSense.** L'option « Send Alerts to System Log » de Suricata n'émet
+**aucun** token de hostname avant `suricata[pid]:` ; le pré-décodeur syslog générique de Wazuh
+interprète alors ce `suricata[pid]:` lui-même comme le hostname, laissant `program_name` vide. Un
+décodeur basé sur `<program_name>` ne peut donc jamais matcher ce format réel : `local_decoder.xml`
+utilise à la place un `<prematch>` sur `^suricata\[\d+\]:`. Ce point explique, comme pour le
+collecteur Okta (section 12), pourquoi le format n'a pu être figé qu'après observation d'une
+alerte réelle plutôt que deviné à l'avance.
 
 ### 🔹 Étapes manuelles restantes
 
-Les alertes WAF (`1004xx`) remontent déjà au dashboard (agent Wazuh installé sur la VM cible, voir
-ci-dessus). Reste :
+Les alertes WAF (`1004xx`) et Suricata (`1005xx`) remontent déjà toutes les deux au dashboard. Reste :
 
-1. Pointer l'export syslog de Suricata vers l'IP du VMnet DMZ côté hôte Windows, port `514/UDP`
-   (voir ci-dessus), pour que les alertes réseau (`1005xx`) remontent au dashboard.
-2. Confirmer dans le dashboard Wazuh la réception des alertes `1005xx`.
+1. Après chaque redémarrage du pod `wazuh-manager-master-0` (`kubectl apply -k`, etc.) : redéployer
+   `tcp_udp_relay.py` dans le pod (voir ci-dessus) et relancer les deux fenêtres PowerShell côté
+   Windows (`kubectl port-forward` + `udp-relay-syslog.ps1`).
+2. Affiner les règles Suricata personnalisées au-delà du test de diagnostic actuel (`sid:9000001`,
+   détection de scan de ports) : détection JA3 des clients scriptés (curl/python-requests/sqlmap),
+   détection JA4 de l'accès direct par IP sans SNI (caractéristique `i` en 4ᵉ position du hash JA4,
+   ex. `t13i9012h2_...` observé depuis Kali_PURPLE). En cours, bloqué pour l'instant par une perte
+   de connectivité TCP entre Kali_PURPLE et pfSense à diagnostiquer (l'ICMP passe, le TCP/443 non).
 
 ---
 

@@ -3,8 +3,9 @@
 #   - évènement Windows (JSON de l'agent, évènement en XML) : comme un agent (file « f », EventChannel) ;
 #   - ligne JSON (journal système Okta ou WAF/ModSecurity) : comme le fichier lu par le manager
 #     (file « 1 », localfile) ;
-#   - ligne de syslog brute (alerte Suricata, lab purple team) : file « 1 » également, pour que le
-#     pré-décodeur syslog de Wazuh en extraie le program_name (voir wazuh_conf/local_decoder.xml).
+#   - ligne de syslog brute (alerte Suricata, lab purple team) : file « 1 » également ; le
+#     pré-décodeur syslog de Wazuh y lit en réalité « suricata[pid]: » comme hostname, pas comme
+#     program_name (voir le <prematch> de wazuh_conf/local_decoder.xml, validé sur un déploiement réel).
 # Format des fichiers : une ligne par cas, « règle attendue (ou aucune) <tabulation> évènement ».
 import json, re, socket, sys, time
 
@@ -71,11 +72,12 @@ for path in sys.argv[1:]:
             else:
                 label = '%s -> %s' % (data(event, 'SubjectUserName'), data(event, 'TargetUserName'))
         else:
-            # Alerte Suricata (fast.log) relayée en syslog par pfSense.
+            # Alerte Suricata relayée en syslog par pfSense (format réel, sans hostname ni
+            # marqueurs [**], voir wazuh_conf/local_decoder.xml).
             event_id = re.search(r'\[\d+:(\d+):\d+\]', event)
             event_id = event_id.group(1) if event_id else 'suricata'
-            label = event.split('] ', 2)[-1].split(' [**]')[0][:42]
-            message = '1:192.168.50.1:' + event
+            label = event.split('] ', 1)[-1].split(' [Classification')[0][:42]
+            message = '1:127.0.0.1:' + event
             okta_uuid = None
         start = count_lines()
         sock.send(message.encode('utf-8'))

@@ -1,17 +1,20 @@
 <!--
   Décodeur pour les alertes Suricata reçues en syslog depuis pfSense (lab purple team, voir
-  local_rules.xml, groupe « suricata »). Format fast.log classique :
-  [**] [gid:sid:rev] message [**] [Classification: texte] [Priority: n] {PROTO} srcip:srcport -> dstip:dstport
-  Le décodeur syslog intégré de Wazuh extrait d'abord hostname/program_name ; celui-ci ne traite
-  que la partie message, avec program_name "suricata" (nom du service envoyé par pfSense).
+  local_rules.xml, groupe « suricata »). Format réellement émis par l'option pfSense/Suricata
+  "Send Alerts to System Log", validé sur un déploiement réel :
+  suricata[pid]: [gid:sid:rev] message [Classification: texte] [Priority: n] {PROTO} srcip:srcport -> dstip:dstport
+  Pas de marqueurs [**] (contrairement au fast.log brut) et surtout pas de hostname avant
+  "suricata[pid]:" : le pré-décodeur syslog générique de Wazuh interprète alors "suricata[pid]:"
+  comme le hostname (et laisse program_name vide), d'où un prematch sur le message complet plutôt
+  qu'un <program_name>.
 -->
 <decoder name="suricata">
-  <program_name>^suricata</program_name>
+  <prematch type="pcre2">^suricata\[\d+\]:</prematch>
 </decoder>
 
 <decoder name="suricata-alert">
   <parent>suricata</parent>
-  <prematch type="pcre2">\[\*\*\] \[\d+:\d+:\d+\]</prematch>
-  <regex type="pcre2" offset="after_parent">^\[\*\*\] \[\d+:\d+:\d+\] (.+?) \[\*\*\] \[Classification: (.+?)\] \[Priority: (\d+)\] \{(\w+)\} (\S+):(\d+) -> (\S+):(\d+)</regex>
+  <prematch type="pcre2">\[\d+:\d+:\d+\]</prematch>
+  <regex type="pcre2" offset="after_parent">^\s*\[\d+:\d+:\d+\] (.+?) \[Classification: (.+?)\] \[Priority: (\d+)\] \{(\w+)\} (\S+):(\d+) -> (\S+):(\d+)</regex>
   <order>signature,classification,priority,protocol,srcip,srcport,dstip,dstport</order>
 </decoder>
