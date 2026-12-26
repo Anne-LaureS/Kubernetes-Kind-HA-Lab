@@ -36,6 +36,9 @@ Ce lab est conçu pour l’expérimentation et la démonstration de concepts Kub
 
 <p align="center">
   <img src="screenshots/dashboard.png" width="90%" alt="Dashboard Grafana Kubernetes HA Overview" />
+  <br/>
+  <sub>Dashboard Grafana Kubernetes HA Overview</sub>
+  <br/><br/>
 </p>
 
 ---
@@ -257,7 +260,10 @@ Kubernetes-Kind-HA-Lab/
 │   ├── waf-icon.png
 │   ├── pfsense-gateway-opt1.png
 │   ├── pfsense-suricata-remote-syslog.png
-│   └── pfsense-suricata-firewall-rule.png
+│   ├── pfsense-suricata-firewall-rule.png
+│   ├── pfsense-suricata-custom-rules.png
+│   ├── purple-lab-ja3-ja4-alerts.png
+│   └── purple-lab-suricata-alert-100502.png
 └── README.md
 ```
 
@@ -408,6 +414,9 @@ CPU du nœud.
 
 <p align="center">
   <img src="screenshots/elasticsearch.png" width="90%" alt="Dashboard Elasticsearch Cluster Health" />
+  <br/>
+  <sub>Dashboard Elasticsearch Cluster Health</sub>
+  <br/><br/>
 </p>
 
 ### 🔹 Accès direct à l'API Elasticsearch
@@ -491,6 +500,9 @@ Identifiants par défaut :
 
 <p align="center">
   <img src="screenshots/grafana-home.png" width="90%" alt="Page d'accueil Grafana après connexion" />
+  <br/>
+  <sub>Page d'accueil Grafana après connexion</sub>
+  <br/><br/>
 </p>
 
 ### 🔒 Accès par Ingress (HTTPS + authentification)
@@ -556,9 +568,15 @@ navigateur → Ingress + oauth2-proxy (Okta, OIDC) → Wazuh Dashboard (OIDC nat
 
 <p align="center">
   <img src="screenshots/okta-app.png" width="60%" alt="Application Okta wazuh-lab-oauth2-proxy, active" />
+  <br/>
+  <sub>Application Okta wazuh-lab-oauth2-proxy, active</sub>
+  <br/><br/>
 </p>
 <p align="center">
   <img src="screenshots/okta-redirect-uris.png" width="60%" alt="Les deux Sign-in redirect URIs (oauth2-proxy et OIDC natif du Dashboard) configurées sur l'app Okta" />
+  <br/>
+  <sub>Les deux Sign-in redirect URIs (oauth2-proxy et OIDC natif du Dashboard) configurées sur l'app Okta</sub>
+  <br/><br/>
 </p>
 
 **2. Déploiement** (après `deploy-ingress.sh`) :
@@ -575,6 +593,9 @@ l'organisation Okta, qui ne demande aucune politique d'accès supplémentaire.
 
 <p align="center">
   <img src="screenshots/okta-deploy.png" width="70%" alt="Sortie de deploy-oauth2-proxy.sh (tenant et client ID masqués)" />
+  <br/>
+  <sub>Sortie de deploy-oauth2-proxy.sh (tenant et client ID masqués)</sub>
+  <br/><br/>
 </p>
 
 - La session dure **3 heures** (`--cookie-expire=3h` dans `manifests/oauth2-proxy.yaml`) ; au-delà,
@@ -652,6 +673,9 @@ Il inclut :
 
 <p align="center">
   <img src="screenshots/alert-rule.png" width="90%" alt="Règles d'alerte Grafana" />
+  <br/>
+  <sub>Règles d'alerte Grafana</sub>
+  <br/><br/>
 </p>
 <p align="center"><i>Règles d'alerte actives (dont les 4 règles custom du repo, section suivante) avec leur état en direct.</i></p>
 
@@ -767,6 +791,9 @@ Via l'Ingress (`https://wazuh.localhost`, section 10), une connexion Okta est ex
 
 <p align="center">
   <img src="screenshots/wazuh-dashboard.png" width="90%" alt="Dashboard Wazuh" />
+  <br/>
+  <sub>Dashboard Wazuh</sub>
+  <br/><br/>
 </p>
 
 ### 🔹 Limitation connue : statut "Offline" sur la page Server APIs
@@ -879,6 +906,9 @@ worker et indexée (*Threat Hunting*, `rule.groups:bastion_bypass and agent.name
 
 <p align="center">
   <img src="screenshots/wazuh-alerte-rdp-hors-bastion.png" width="90%" alt="Alerte Wazuh RDP hors bastion : agent DC1, compte Administrateur, depuis 192.168.10.1" />
+  <br/>
+  <sub>Alerte Wazuh RDP hors bastion : agent DC1, compte Administrateur, depuis 192.168.10.1</sub>
+  <br/><br/>
 </p>
 
 Détail de l'alerte : règle 100201, niveau 12, groupe `bastion_bypass`, MITRE T1021.001 (Remote Desktop
@@ -886,6 +916,9 @@ Protocol, tactique *Lateral Movement*), source `EventChannel`, traitée par le w
 
 <p align="center">
   <img src="screenshots/wazuh-alerte-rdp-regle.png" width="75%" alt="Détail de l'alerte : règle 100201, niveau 12, MITRE T1021.001" />
+  <br/>
+  <sub>Détail de l'alerte : règle 100201, niveau 12, MITRE T1021.001</sub>
+  <br/><br/>
 </p>
 
 **Limites du lab.**
@@ -927,6 +960,9 @@ l'alerte 100211 de niveau 12 :
 
 <p align="center">
   <img src="screenshots/wazuh-alerte-hors-jit.png" width="90%" alt="Alertes Wazuh de DC1 : ajout par Administrateur (hors JIT) et par svc-jit-pam (JIT)" />
+  <br/>
+  <sub>Alertes Wazuh de DC1 : ajout par Administrateur (hors JIT) et par svc-jit-pam (JIT)</sub>
+  <br/><br/>
 </p>
 
 ### 🔹 Journal système Okta : ce qui affaiblit l'authentification ou élargit les droits
@@ -942,7 +978,7 @@ flowchart TB
   REG["🔁 <b>IAM-Access-Recertification</b><br/>registre : wazuh-okta-logs,<br/>propriétaire, droits"]:::rec
   L["🔑 Journal système Okta<br/>/api/v1/logs"]:::okta
   DC["⏱️ DC1 + agent Wazuh<br/>4624, 4625, 4728…"]:::pam
-  S[("☸️ Secret Kubernetes<br/>clé privée wazuh-okta-logs")]:::k8s
+  S[("☸️ Secret Kubernetes okta-system-log<br/>clé privée de wazuh-okta-logs")]:::k8s
   C["☸️ <b>Collecteur okta-system-log.py</b><br/>chaque minute, curseur « next »"]:::k8s
   M["☸️ <b>Manager Wazuh</b><br/>règles 1002xx annuaire · 1003xx Okta"]:::k8s
   D["☸️ Indexer + dashboard<br/>SSO Okta"]:::k8s
@@ -1039,6 +1075,9 @@ Okta (`data.okta.published`). Les colonnes sont choisies : ni adresse, ni IP, ni
 
 <p align="center">
   <img src="screenshots/wazuh-alertes-okta.png" width="90%" alt="Dashboard Wazuh : alertes Okta réelles, dont utilisateur supprimé (100313), rôle accordé (100304), autorisation d'API (100308), clés d'application (100309), secret client affiché (100310)" />
+  <br/>
+  <sub>Dashboard Wazuh : alertes Okta réelles, dont utilisateur supprimé (100313), rôle accordé (100304), autorisation d'API (100308), clés d'application (100309), secret client affiché (100310)</sub>
+  <br/><br/>
 </p>
 
 La synchronisation JML vue par le SIEM : chaque action de l'application de service `iam-jml-provisioning`,
@@ -1046,6 +1085,9 @@ création, activation, groupes, désactivation, jusqu'à la suppression levée e
 
 <p align="center">
   <img src="screenshots/wazuh-synchro-jml-okta.png" width="90%" alt="Dashboard Wazuh : actions de iam-jml-provisioning (création, groupes, désactivation) et suppression d'utilisateur en alerte 100313" />
+  <br/>
+  <sub>Dashboard Wazuh : actions de iam-jml-provisioning (création, groupes, désactivation) et suppression d'utilisateur en alerte 100313</sub>
+  <br/><br/>
 </p>
 
 Les 4 règles 100308, 100309, 100310 et 100312 ont été écrites après ce premier relevé, à partir de
@@ -1104,36 +1146,15 @@ docker system prune -af
 
 ---
 
-# 🟣 15. Lab Purple Team : WAF + Zero Trust + Segmentation/Détection (en cours)
+# 🟣 15. Lab Purple Team : WAF + Zero Trust + Segmentation/Détection
 
-> ⚠️ **Travail en cours.** La chaîne réseau (pfSense, Squid, Suricata, Okta, WAF, Juice Shop) est
-> montée sur VMware et validée de bout en bout sur la VM cible. Les attaques de vérification depuis
-> Kali_PURPLE (SQLi, XSS) sont bien bloquées par le WAF, et l'agent Wazuh de la VM cible remonte déjà
-> ces alertes (`1004xx`) au dashboard. Les alertes réseau Suricata (`1005xx`) remontent elles aussi
-> au dashboard, de bout en bout depuis pfSense (voir « Transport des alertes Suricata »). Reste à
-> affiner les règles Suricata personnalisées (détection JA3/JA4 au-delà du test de diagnostic
-> actuel).
-
-### 🔹 Validé
-
-- <img src="screenshots/pfsense-logo.png" height="16" alt="" /> **Proxy sortant filtré (Squid sur
-  pfSense)** : la VM cible ne sort que vers Docker Hub, Quay et Okta ; tout le reste est bloqué
-  (`403 ERR_ACCESS_DENIED`).
-- <img src="screenshots/waf-icon.png" width="16" alt="" /> **WAF (ModSecurity/OWASP CRS)** : une
-  tentative d'injection SQL est bloquée (`403`, règle `949110`, score d'anomalie dépassé) et
-  journalisée dans l'audit log.
-- **Zero Trust Okta** : accès à Juice Shop refusé sans authentification, redirection `302` vers
-  Okta, session valide après connexion.
-  <p align="center">
-    <img src="screenshots/purple-lab-waf-okta-app.png" width="40%" alt="Application Okta purple-lab-waf, active" />
-  </p>
-- **Segmentation + détection (Suricata sur pfSense)** : une requête envoyée depuis Kali_PURPLE
-  déclenche une alerte sur les instances WAN et LAN de Suricata, relayée en syslog jusqu'au
-  dashboard Wazuh (règle `100500`, voir section « Transport des alertes Suricata »).
-
-<p align="center">
-  <img src="screenshots/purple-lab-juice-shop.png" width="90%" alt="Juice Shop accessible après authentification Okta, derrière oauth2-proxy et le WAF" />
-</p>
+> ✅ **Validé de bout en bout.** La chaîne réseau complète (pfSense, Squid, Suricata, Okta, WAF, Juice
+> Shop) est montée sur VMware et opérationnelle sur la VM cible. Les attaques de vérification depuis
+> Kali_PURPLE (SQLi, XSS) sont bloquées par le WAF, et l'agent Wazuh de la VM cible remonte ces
+> alertes (`1004xx`) au dashboard. Les alertes réseau Suricata (`1005xx`), y compris les règles
+> personnalisées de détection JA3 (client scripté) et JA4 (accès direct par IP sans SNI), remontent
+> elles aussi au dashboard depuis pfSense (voir « Transport des alertes Suricata » et « Règles
+> Suricata personnalisées » ci-dessous).
 
 Ce lab combine quatre axes de sécurité réseau autour d'une boucle complète
 *attaque → détection → correction* :
@@ -1145,6 +1166,44 @@ Ce lab combine quatre axes de sécurité réseau autour d'une boucle complète
    (section 10), nouvelle Application Integration dédiée.
 4. **Segmentation + détection** : pfSense en coupure (DMZ), Suricata en IDS, alertes remontées au
    SIEM Wazuh du lab (section 12).
+
+### 🔹 Prérequis VMware : réseaux et VM
+
+Avant toute configuration pfSense/Squid/Suricata, trois VM doivent exister sur deux réseaux VMware
+distincts. C'est l'étape qui manque le plus si on part de zéro — à faire dans cet ordre.
+
+**1. Les deux réseaux**, dans VMware Workstation : menu *Edit → Virtual Network Editor* (bouton
+*Change Settings*, droits administrateur Windows requis) :
+
+| VMnet | Rôle | Type | Sous-réseau | DHCP |
+|---|---|---|---|---|
+| `vmnet1` | Réseau "attaquant" : Kali_PURPLE + WAN de pfSense | Host-only (celui que VMware crée par défaut) | `192.168.182.0/24` | **Activé** côté VMware (`vmnetdhcp.conf`) : c'est lui qui donne son IP au WAN de pfSense |
+| `vmnet2` | DMZ : LAN de pfSense + VM cible | Host-only, **Custom** (à créer, n'existe pas par défaut) | `192.168.50.0/24` | **Désactivé** côté VMware — c'est pfSense qui sert le DHCP sur son interface LAN, pas Windows |
+
+Le sous-réseau par défaut de `vmnet1` dépend de l'installation VMware et n'est pas forcément
+`192.168.182.0/24`. Dans l'éditeur, sélectionner `VMnet1` dans la liste, puis dans le champ
+**Subnet IP** taper `192.168.182.0` (masque `255.255.255.0` reste `/24`), et cliquer **Apply**. Si
+le champ est grisé, cocher d'abord *"Use local DHCP service..."* n'est pas nécessaire pour éditer le
+sous-réseau, mais le bouton *Change Settings* en haut de la fenêtre (droits admin) doit avoir été
+cliqué une fois pour débloquer l'édition de ce VMnet.
+
+⚠️ Sur `vmnet2`, ne pas cocher "Use local DHCP service" dans l'éditeur : avec deux serveurs DHCP sur
+le même segment (Windows et pfSense), la VM cible peut recevoir une IP du mauvais, et le NAT de
+pfSense vers `192.168.50.101` (plus bas) ne correspond plus à rien.
+
+**2. VM pfSense** (ISO officielle, [pfsense.org](https://www.pfsense.org/download/)) : 2 cartes
+réseau virtuelles — la première sur `vmnet1` (WAN), la seconde sur `vmnet2` (LAN). Après
+l'installation, dans la console pfSense (option **1**, *Assign Interfaces*) : confirmer `em0` = WAN,
+`em1` = LAN. Puis option **2** pour fixer l'IP du LAN à `192.168.50.1/24` avec serveur DHCP activé
+sur cette interface (c'est ce DHCP, pas celui de Windows, que la VM cible utilisera). Le WAN récupère
+son IP par DHCP depuis `vmnet1` (ici `192.168.182.130`, peut varier).
+
+**3. VM Kali_PURPLE** : voir section 12 ("VM Kali_PURPLE") pour le détail des deux interfaces —
+`eth1` doit être sur `vmnet1` (IP statique `192.168.182.50/24`, calée dans le même sous-réseau que
+le WAN de pfSense ci-dessus).
+
+**4. VM cible** (Debian/Ubuntu minimal, Docker) : une seule carte réseau, sur `vmnet2`. Voir
+"Réseau de la VM cible" ci-dessous pour son adressage.
 
 ### 🔹 Architecture cible
 
@@ -1169,6 +1228,13 @@ flowchart TB
 Ordre de la chaîne : `pfSense → oauth2-proxy → nginx+ModSecurity → Juice Shop`. L'authentification
 Okta protège l'accès légitime ; le WAF inspecte/bloque tout le trafic, y compris les tentatives
 d'authentification elles-mêmes.
+
+**Réseau de la VM cible** : sa carte réseau unique doit être sur le même VMnet custom que
+l'interface LAN de pfSense (ici `vmnet2`, le réseau `192.168.50.0/24`), en VMware *Settings →
+Network Adapter → Custom*. Elle obtient son IP (`192.168.50.101`) par DHCP — servi par pfSense
+lui-même sur son interface LAN, aucune configuration DHCP côté hôte Windows n'est nécessaire ou
+attendue sur ce VMnet. Sa sortie Internet passe uniquement par pfSense → Squid (voir plus bas),
+jamais directement.
 
 **Port forward WAN → DMZ** (pfSense, *Firewall → NAT → Port Forward*) pour que Kali_PURPLE atteigne
 la cible :
@@ -1195,6 +1261,9 @@ existante à changer) :
 
 <p align="center">
   <img src="screenshots/pfsense-gateway-opt1.png" width="80%" alt="pfSense System > Routing > Gateways : OPT1_DHCP marqué comme gateway par défaut (icône de globe)" />
+  <br/>
+  <sub>pfSense System > Routing > Gateways : OPT1_DHCP marqué comme gateway par défaut (icône de globe)</sub>
+  <br/><br/>
 </p>
 
 ### 🔹 Fichiers du lab
@@ -1238,7 +1307,10 @@ depuis Kali_PURPLE sont bloquées par ModSecurity, réduites par `modsec-forward
 la règle `100401` dans le dashboard (Threat Hunting, `rule.id:100401`).
 
 <p align="center">
-  <img src="screenshots/purple-lab-waf-alert-100401.png" width="90%" alt="Dashboard Wazuh, Threat Hunting, filtre rule.id:100401 : 678 alertes WAF pour l'agent purple-lab-ubunt-yuh" />
+  <img src="screenshots/purple-lab-waf-alert-100401.png" width="90%" alt="Dashboard Wazuh, Threat Hunting, filtre rule.id:100401 : 2780 alertes WAF pour l'agent purple-lab-ubunt-yuh" />
+  <br/>
+  <sub>Dashboard Wazuh, Threat Hunting, filtre rule.id:100401 : 2780 alertes WAF pour l'agent purple-lab-ubunt-yuh</sub>
+  <br/><br/>
 </p>
 
 Chaîne Suricata validée de bout en bout sur un déploiement réel elle aussi : une requête envoyée
@@ -1348,7 +1420,13 @@ New-NetFirewallRule -DisplayName 'Wazuh - syslog pfSense (lab purple team)' -Dir
 
 <p align="center">
   <img src="screenshots/pfsense-suricata-remote-syslog.png" width="80%" alt="pfSense Status > System Logs > Settings : Remote Logging vers l'hôte Windows, port 514/UDP" />
+  <br/>
+  <sub>pfSense Status > System Logs > Settings : Remote Logging vers l'hôte Windows, port 514/UDP</sub>
+  <br/><br/>
   <img src="screenshots/pfsense-suricata-firewall-rule.png" width="80%" alt="Règle de pare-feu Windows (New-NetFirewallRule) scopée à l'IP WAN de pfSense pour le syslog" />
+  <br/>
+  <sub>Règle de pare-feu Windows (New-NetFirewallRule) scopée à l'IP WAN de pfSense pour le syslog</sub>
+  <br/><br/>
 </p>
 
 **Format réel du syslog pfSense.** L'option « Send Alerts to System Log » de Suricata n'émet
@@ -1359,18 +1437,102 @@ utilise à la place un `<prematch>` sur `^suricata\[\d+\]:`. Ce point explique, 
 collecteur Okta (section 12), pourquoi le format n'a pu être figé qu'après observation d'une
 alerte réelle plutôt que deviné à l'avance.
 
-### 🔹 Étapes manuelles restantes
+### 🔹 Règles Suricata personnalisées (détection JA3/JA4)
 
-Les alertes WAF (`1004xx`) et Suricata (`1005xx`) remontent déjà toutes les deux au dashboard. Reste :
+Les règles custom vivent uniquement dans la configuration pfSense (`Services → Suricata → instance
+→ Rules → Custom`), pas dans ce repo. À appliquer **à l'identique sur les deux instances** (WAN et
+LAN, voir « Suricata sur deux interfaces » ci-dessus) :
 
-1. Après chaque redémarrage du pod `wazuh-manager-master-0` (`kubectl apply -k`, etc.) : redéployer
-   `tcp_udp_relay.py` dans le pod (voir ci-dessus) et relancer les deux fenêtres PowerShell côté
-   Windows (`kubectl port-forward` + `udp-relay-syslog.ps1`).
-2. Affiner les règles Suricata personnalisées au-delà du test de diagnostic actuel (`sid:9000001`,
-   détection de scan de ports) : détection JA3 des clients scriptés (curl/python-requests/sqlmap),
-   détection JA4 de l'accès direct par IP sans SNI (caractéristique `i` en 4ᵉ position du hash JA4,
-   ex. `t13i9012h2_...` observé depuis Kali_PURPLE). En cours, bloqué pour l'instant par une perte
-   de connectivité TCP entre Kali_PURPLE et pfSense à diagnostiquer (l'ICMP passe, le TCP/443 non).
+```
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"CUSTOM SCAN Many SYN to closed ports (possible port scan)"; flags:S; threshold:type both, track by_src, count 20, seconds 10; classtype:attempted-recon; sid:9000001; rev:1;)
+alert tls any any -> any any (msg:"PURPLE-LAB JA3 scripted client detected (curl)"; flow:to_server; ja3.hash; content:"adc2bd4bb269872516eeaa7ade78fe75"; classtype:policy-violation; sid:9000010; rev:1;)
+alert tls any any -> any any (msg:"PURPLE-LAB JA4 direct IP access without SNI"; flow:to_server; ja4.hash; content:"i"; offset:3; depth:1; classtype:policy-violation; sid:9000011; rev:1;)
+```
+
+- `sid:9000001` : scan de ports (diagnostic initial, conservé).
+- `sid:9000010` : empreinte JA3 de `curl` capturée depuis Kali_PURPLE (`tshark -r <capture>.pcap -Y
+  "tls.handshake.type==1" -T fields -e tls.handshake.ja3`) — détecte un client scripté
+  (curl/python-requests/sqlmap ont chacun un JA3 distinct des navigateurs réels).
+- `sid:9000011` : le format JA4 encode la présence du SNI en 4ᵉ caractère du hash (`d` = SNI présent,
+  `i` = absent, ex. `t13i9012h2_...`) — `content:"i"; offset:3; depth:1;` cible directement cette
+  position sans `pcre`, sans dépendre d'une valeur de hash précise.
+
+<p align="center">
+  <img src="screenshots/pfsense-suricata-custom-rules.png" width="80%" alt="pfSense Services > Suricata > Rules > Custom : les trois règles personnalisées (9000001, 9000010, 9000011)" />
+  <br/>
+  <sub>pfSense Services > Suricata > Rules > Custom : les trois règles personnalisées (9000001, 9000010, 9000011)</sub>
+  <br/><br/>
+  <img src="screenshots/purple-lab-ja3-ja4-alerts.png" width="90%" alt="pfSense Services > Suricata > Alerts : alertes 9000010 (JA3) et 9000011 (JA4) déclenchées par un même curl depuis Kali_PURPLE" />
+  <br/>
+  <sub>pfSense Services > Suricata > Alerts : alertes 9000010 (JA3) et 9000011 (JA4) déclenchées par un même curl depuis Kali_PURPLE</sub>
+  <br/><br/>
+  <img src="screenshots/purple-lab-suricata-alert-100502.png" width="90%" alt="Dashboard Wazuh, Threat Hunting, filtre rule.id:100502 : les alertes JA3/JA4 remontées jusqu'au manager Wazuh" />
+  <br/>
+  <sub>Dashboard Wazuh, Threat Hunting, filtre rule.id:100502 : les alertes JA3/JA4 remontées jusqu'au manager Wazuh</sub>
+  <br/><br/>
+</p>
+
+**Prérequis JA3 : l'empreinte doit être activée explicitement.** Le réglage `ja3-fingerprints` n'a
+**aucune case dans la GUI pfSense** (ni par instance dans *Interface Settings*, ni dans *Global
+Settings*) ; laissé à `off`, la règle `sid:9000010` ne déclenche jamais, sans erreur ni log. À
+vérifier et corriger par fichier, un par instance (`/usr/local/etc/suricata/suricata_<id>_<iface>/suricata.yaml`,
+section `app-layer → protocols → tls`). Il n'existe **aucun chemin GUI** pour ce réglage : il faut
+un accès shell sur pfSense — console VMware, option **8) Shell**, ou en SSH une fois activé (console,
+option **14) Enable Secure Shell (sshd)**, puis `ssh admin@<IP-pfSense>`) :
+
+```
+ls /usr/local/etc/suricata/                              # repère les dossiers suricata_<id>_<iface> (un par instance)
+grep -n ja3-fingerprints /usr/local/etc/suricata/suricata_<id>_<iface>/suricata.yaml
+sed -i '' 's/ja3-fingerprints: off/ja3-fingerprints: yes/' /usr/local/etc/suricata/suricata_<id>_<iface>/suricata.yaml
+```
+
+(`sed -i ''` avec l'argument vide : c'est le `sed` BSD de pfSense, pas GNU — sans cet argument la
+commande échoue.)
+
+Puis redémarrer le process Suricata de cette instance — soit depuis la GUI (`Services → Suricata →
+Interfaces`, icône redémarrer), soit directement en shell :
+
+```
+ps auxww | grep suricata                                 # relever le PID et la ligne de commande exacte de l'instance
+kill <PID>
+/usr/local/bin/suricata -i <iface> -D -c /usr/local/etc/suricata/suricata_<id>_<iface>/suricata.yaml --pidfile /var/run/suricata_<iface><id>.pid
+```
+
+**Ne pas resauvegarder l'onglet *Interface Settings* de cette instance après l'édition manuelle** :
+cela régénère `suricata.yaml` depuis la config stockée par la GUI et écrase le changement. JA4 ne
+nécessite aucun réglage équivalent (calculé par défaut sur cette version de Suricata).
+
+### 🔹 Vérification de la chaîne complète
+
+**Résultat attendu**, une fois les quatre axes en place :
+
+- <img src="screenshots/pfsense-logo.png" height="16" alt="" /> **Proxy sortant filtré (Squid sur
+  pfSense)** : la VM cible ne sort que vers Docker Hub, Quay et Okta ; tout le reste est bloqué
+  (`403 ERR_ACCESS_DENIED`).
+- <img src="screenshots/waf-icon.png" width="16" alt="" /> **WAF (ModSecurity/OWASP CRS)** : une
+  tentative d'injection SQL est bloquée (`403`, règle `949110`, score d'anomalie dépassé) et
+  journalisée dans l'audit log.
+- **Zero Trust Okta** : accès à Juice Shop refusé sans authentification, redirection `302` vers
+  Okta, session valide après connexion.
+  <p align="center">
+    <img src="screenshots/purple-lab-waf-okta-app.png" width="40%" alt="Application Okta purple-lab-waf, active" />
+    <br/>
+    <sub>Application Okta purple-lab-waf, active</sub>
+    <br/><br/>
+  </p>
+- **Segmentation + détection (Suricata sur pfSense)** : une requête envoyée depuis Kali_PURPLE
+  déclenche une alerte sur les instances WAN et LAN de Suricata, relayée en syslog jusqu'au
+  dashboard Wazuh (règle `100500`, voir « Transport des alertes Suricata » ci-dessus).
+- **Détection JA3/JA4 (Suricata)** : un `curl` depuis Kali_PURPLE déclenche à la fois l'alerte JA3
+  (client scripté, `sid:9000010`) et l'alerte JA4 (accès direct par IP sans SNI, `sid:9000011`), voir
+  « Règles Suricata personnalisées » ci-dessus.
+
+<p align="center">
+  <img src="screenshots/purple-lab-juice-shop.png" width="90%" alt="Juice Shop accessible après authentification Okta, derrière oauth2-proxy et le WAF" />
+  <br/>
+  <sub>Juice Shop accessible après authentification Okta, derrière oauth2-proxy et le WAF</sub>
+  <br/><br/>
+</p>
 
 ---
 

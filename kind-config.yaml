@@ -17,6 +17,9 @@ nodes:
       # (wazuh-master-svc.yaml). Sur 0.0.0.0 (pas 127.0.0.1) : la source est pfSense, une autre
       # machine sur le réseau, pas la boucle locale — restreindre l'exposition via une règle de
       # pare-feu Windows scopée à l'IP de pfSense, comme pour l'agent DC1 (section 12 du README).
+      # Superseded : kubectl port-forward ne gère pas l'UDP de façon fiable (README section 15,
+      # "Transport des alertes Suricata") — le chemin actif est un relais TCP->UDP dans le pod
+      # wazuh-manager-master-0. Ce mapping est gardé pour compatibilité mais n'est plus utilisé.
       - containerPort: 30514
         hostPort: 514
         listenAddress: "0.0.0.0"
